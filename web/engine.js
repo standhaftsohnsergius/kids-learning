@@ -558,7 +558,29 @@
     const pick = arr => arr[rInt(rng, arr.length)];
     const chooseType = list => (preferredType && list.includes(preferredType)) ? preferredType : pick(list);
 
+    const FINISH_DRAW_BANK = [
+      { id: 'sun', short: 'Солнышко' },
+      { id: 'cloud', short: 'Тучка' },
+      { id: 'hedgehog', short: 'Ёжик' },
+      { id: 'house', short: 'Домик' },
+      { id: 'flower', short: 'Цветочек' },
+      { id: 'tree', short: 'Дерево' },
+      { id: 'rocket', short: 'Ракета' },
+      { id: 'butterfly', short: 'Бабочка' }
+    ];
+
     if (sid === 'motor') {
+      const mType = preferredType ? preferredType : pick(['trace', 'trace', 'finishdraw']);
+      if (mType === 'finishdraw') {
+        const scenes = seededShuffle(FINISH_DRAW_BANK, rng).slice(0, 2);
+        return Object.assign(base, {
+          t: 'Дорисуй картинку',
+          s: `${scenes.map(x => x.short).join(' и ')} · Творчество`,
+          type: 'finishdraw',
+          scenes: scenes.map(x => x.id),
+          hint: 'Нарисуй пальчиком, чего не хватает на картинке, и нажми Готово!'
+        });
+      }
       const bankIdx = li < 2 ? 0 : li < 4 ? 1 : 2;
       const bank = TRACE_BANK[bankIdx];
       const count = [2, 2, 3, 3, 4, 4][li];
@@ -1012,7 +1034,8 @@
   /* ---------- живая авто-тропинка из 8 шагов («Умная лестница», Вариант Б) ---------- */
   const LEVEL_TYPE_POOLS = {
     motor: {
-      1: ['trace'], 2: ['trace'], 3: ['trace'], 4: ['trace'], 5: ['trace'], 6: ['trace']
+      1: ['trace', 'finishdraw'], 2: ['trace', 'finishdraw'], 3: ['trace', 'finishdraw'],
+      4: ['trace', 'finishdraw'], 5: ['trace', 'finishdraw'], 6: ['trace', 'finishdraw']
     },
     neuro: {
       1: ['memory', 'whack'],
@@ -1093,8 +1116,14 @@
       const offset = Math.max(0, i - nextIdx);
       const targetDiff = clamp(liveSkill + offset * 0.08, 0.2, 3.0);
       const pool = (secPools[levelOf(targetDiff)] || secPools[2]).slice();
-      const cand = (pool.length > 1 && prevType) ? pool.filter(t => t !== prevType) : pool;
-      const chosenType = cand[rInt(rng, cand.length)];
+      let chosenType;
+      if (sid === 'motor') {
+        const shift = baseSeed % 2;
+        chosenType = ((i + shift) % 3 === 2) ? 'finishdraw' : 'trace';
+      } else {
+        const cand = (pool.length > 1 && prevType) ? pool.filter(t => t !== prevType) : pool;
+        chosenType = cand[rInt(rng, cand.length)];
+      }
       const lessonSeed = baseSeed + (i + 1) * 7919 + Math.round(targetDiff * 10) * 31;
       const L = generateLesson(sid, targetDiff, lessonSeed, { type: chosenType, stepIdx: i, profile });
       L._idx = i;
