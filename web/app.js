@@ -1,6 +1,6 @@
 'use strict';
 /* ===================== Школа Колобка ===================== */
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.14.1';
 const verFoot = () => `<div class="ver-foot">Kids-Learning · v${APP_VERSION}</div>`;
 const fmtSess = sec => {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -641,7 +641,8 @@ function home() {
   const dockItems = [];
   if (window.KBDrawing) {
     const dc = KBDrawing.countDrawings(p, store);
-    dockItems.push(`<button type="button" class="mod-btn mod-draw" data-mod="draw"><span>🎨</span><div><b>Рисовалка</b><small>${dc > 0 ? `${dc} ${ruPlural(dc, 'рисунок', 'рисунка', 'рисунков')}` : 'Мастерская и раскраски'}</small></div></button>`);
+    dockItems.push(`<button type="button" class="mod-btn mod-draw" data-mod="draw"><span>🎨</span><div><b>Мастерская</b><small>${dc > 0 ? `${dc} ${ruPlural(dc, 'рисунок', 'рисунка', 'рисунков')}` : 'Рисуй сам'}</small></div></button>`);
+    dockItems.push(`<button type="button" class="mod-btn mod-color" data-mod="color"><span>🖍️</span><div><b>Раскраски</b><small>${KBDrawing.COLORING_PAGES.length} ${ruPlural(KBDrawing.COLORING_PAGES.length, 'картинка', 'картинки', 'картинок')}</small></div></button>`);
   }
   if (window.KBModules) {
     if (settings.featRocket) {
@@ -689,7 +690,8 @@ function home() {
   el.querySelectorAll('.mod-btn').forEach(b => b.onclick = () => {
     sfx.tap();
     const m = b.dataset.mod;
-    if (m === 'draw') go(() => KBDrawing.openStudio(drawingCtx(() => go(home))));
+    if (m === 'draw') go(() => KBDrawing.openStudio(drawingCtx(() => go(home)), { tab: 'draw' }));
+    else if (m === 'color') go(() => KBDrawing.openStudio(drawingCtx(() => go(home)), { tab: 'color' }));
     else if (m === 'rocket') go(KBModules.openRocketScreen);
     else if (m === 'daily') go(KBModules.openDailyScreen);
     else if (m === 'stickers') go(KBModules.openStickerScreen);
@@ -970,12 +972,9 @@ function sectionScreen(sid) {
   const readToolsHtml = (sid === 'read' && window.KBReading)
     ? `<button type="button" class="read-chip" id="openLMap">🔤 Карта букв (${KBReading.masteredCount(p)}/33)</button><button type="button" class="read-chip" id="openShelf">📖 Книги (${KBReading.booksDoneCount(p)}/${KBReading.BOOKS.length})</button>`
     : '';
-  const motorToolsHtml = (sid === 'motor' && window.KBDrawing)
-    ? `<button type="button" class="read-chip" id="openStudio">🎨 Мастерская</button><button type="button" class="read-chip" id="openColoring">🖍️ Раскраски</button>`
-    : '';
   const modeSubHtml = `<div class="mode-sub">
       <span class="lvl-pill">Твой уровень: <b>${curLvl} из 6</b></span>
-      <div class="read-tools">${readToolsHtml}${motorToolsHtml}<button type="button" class="action-chip" id="regenBtn">🎲 Новые задания</button></div>
+      <div class="read-tools">${readToolsHtml}<button type="button" class="action-chip" id="regenBtn">🎲 Новые задания</button></div>
     </div>`;
 
   const finishHtml = `<div class="t-finish ${allDone ? 'done' : ''}">
@@ -1068,18 +1067,6 @@ function sectionScreen(sid) {
       go(() => KBReading.openBookshelf({ app, h, $, IC, go, backScreen: () => sectionScreen('read'), verFoot, speak, sfx, RATE, settings, curProfile, saveProfiles, setHero, starStr, renderPic }));
     };
   }
-  if ($('#openStudio', el)) {
-    $('#openStudio', el).onclick = () => {
-      sfx.tap();
-      go(() => KBDrawing.openStudio(drawingCtx(() => sectionScreen('motor')), { tab: 'draw' }));
-    };
-  }
-  if ($('#openColoring', el)) {
-    $('#openColoring', el).onclick = () => {
-      sfx.tap();
-      go(() => KBDrawing.openStudio(drawingCtx(() => sectionScreen('motor')), { tab: 'color' }));
-    };
-  }
   const regen = () => {
     let earned = 0;
     Object.keys(p.genProgress).forEach(k => {
@@ -1146,7 +1133,7 @@ function lesson(sid, idx, opts = {}) {
   const skillVal = KBEngine.getSkill(p, sid);
   let L, listLen = (LESSONS[sid] || []).length;
   if (mode === 'endless' || mode === 'daily') {
-    L = KBEngine.generateLesson(sid, skillVal, Date.now() ^ (rnd(1 << 20)));
+    L = KBEngine.generateLesson(sid, skillVal, Date.now() ^ (rnd(1 << 20)), { profile: p });
   } else if (mode === 'autogen' && customList && customList[idx]) {
     L = customList[idx];
     listLen = customList.length;
@@ -1213,6 +1200,7 @@ function lesson(sid, idx, opts = {}) {
       }
       p.stats.lessons = (p.stats.lessons || 0) + 1;
       const upd = KBEngine.recordAttempt(p, { sid, type: L.type, diff, mistakes, hints, durationSec, stars: st, mode });
+      if (typeof KBEngine.markSessionUsed === 'function') KBEngine.markSessionUsed(p, L);
       const leveledUp = upd.nextLevel > upd.prevLevel;
       if (window.KBModules && typeof KBModules.onLessonDone === 'function') {
         KBModules.onLessonDone(p, { sid, type: L.type, stars: st, mode, dailyStep: opts.dailyStep });
@@ -1288,11 +1276,26 @@ function result(el, s, sid, idx, st, meta = {}) {
 const RUN = {};
 
 /* ---- TRACE (моторика) ---- */
-function resample(pts, step = .008) {
-  const out = [pts[0]];
+function resample(pts, step = .010) {
+  if (!pts || pts.length < 2) return pts ? pts.slice() : [];
+  const cum = [0];
   for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / step));
-    for (let k = 1; k <= n; k++) out.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]);
+    cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const total = cum[cum.length - 1];
+  if (total < 1e-6) return [pts[0]];
+  const count = Math.max(2, Math.round(total / step));
+  const out = [];
+  let seg = 0;
+  for (let k = 0; k <= count; k++) {
+    const target = (k / count) * total;
+    while (seg < cum.length - 2 && cum[seg + 1] < target) seg++;
+    const segLen = cum[seg + 1] - cum[seg];
+    const t = segLen > 1e-9 ? (target - cum[seg]) / segLen : 0;
+    out.push([
+      pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t,
+      pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t
+    ]);
   }
   return out;
 }
@@ -1302,6 +1305,7 @@ RUN.trace = (stage, L, api) => {
   const reset = h(`<button class="mini-btn">Заново</button>`); stage.appendChild(reset);
   const ctx = cv.getContext('2d');
   let W, H, S, ox, oy, dpr, pi = 0, samples, covered, fading = [], cur = null, activeId = null, offCount = 0, onCount = 0, complete = false, nextIdx = 0;
+  let lastPx = null, lastPy = null;
   let warnBusy = false, lastWarnAt = 0, doodleCount = 0, guidePulseUntil = 0, animRaf = 0;
   const finishEmoji = ['🥕', '🍓', '🌼', '🍎', '⭐', '🥕', '🐚', '❤️', '✏️', '🏆', '✏️', '🔢'];
   function scheduleAnim() {
@@ -1333,7 +1337,7 @@ RUN.trace = (stage, L, api) => {
   const X = p => [ox + p[0] * S, oy + p[1] * S];
   const toNorm = (px, py) => [(px - ox) / (S || 1), (py - oy) / (S || 1)];
   function load() {
-    const P0 = L.paths[pi]; samples = resample(P0.p); covered = new Array(samples.length).fill(false); fading = []; cur = null; activeId = null; complete = false; nextIdx = 0; doodleCount = 0; guidePulseUntil = 0;
+    const P0 = L.paths[pi]; samples = resample(P0.p); covered = new Array(samples.length).fill(false); fading = []; cur = null; activeId = null; lastPx = null; lastPy = null; complete = false; nextIdx = 0; doodleCount = 0; guidePulseUntil = 0;
     label.textContent = P0.n; api.dots(L.paths.length, pi); draw();
   }
   function draw() {
@@ -1378,30 +1382,98 @@ RUN.trace = (stage, L, api) => {
     const closed = Math.hypot(last[0] - samples[0][0], last[1] - samples[0][1]) < .03;
     if (!closed) { const eIdx = (L._idx != null ? L._idx : Math.max(0, MOTOR.indexOf(L))) % finishEmoji.length; ctx.font = `${lw * 1.1}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(finishEmoji[eIdx] || '🥕', ex, ey); }
     ctx.fillStyle = '#22C55E'; ctx.beginPath(); ctx.arc(sx, sy, lw * .42, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, lw * .16, 0, 7); ctx.fill();
-    // next-point guide
+    // next-point guide + directional chevron
     if (!complete) {
-      const g = samples[Math.min(samples.length - 1, nextIdx + 6)];
-      const [gx, gy] = X(g);
+      const guideIdx = Math.min(samples.length - 1, nextIdx + 3);
+      const [gx, gy] = X(samples[guideIdx]);
       if (guidePulseUntil > now) {
         const t = (now % 900) / 900;
         ctx.strokeStyle = `rgba(34,197,94,${(1 - t) * .55})`;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(gx, gy, lw * (.32 + t * .42), 0, 7);
+        ctx.arc(gx, gy, lw * (.34 + t * .42), 0, 7);
         ctx.stroke();
       }
-      ctx.strokeStyle = '#22C55E'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(gx, gy, lw * .3, 0, 7); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.88)';
+      ctx.strokeStyle = '#22C55E';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(gx, gy, lw * .31, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+      // directional arrow pointing forward along path tangent
+      const i0 = Math.max(0, guideIdx - 1), i1 = Math.min(samples.length - 1, guideIdx + 6);
+      const [ax0, ay0] = X(samples[i0]), [ax1, ay1] = X(samples[i1]);
+      if (Math.hypot(ax1 - ax0, ay1 - ay0) > 1.5) {
+        const ang = Math.atan2(ay1 - ay0, ax1 - ax0);
+        const r = lw * .14;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(ang);
+        ctx.strokeStyle = '#15803D';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * .55, -r * .85);
+        ctx.lineTo(r * .65, 0);
+        ctx.lineTo(-r * .55, r * .85);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     if ((fading.length > 0 || (!complete && guidePulseUntil > now)) && alive) scheduleAnim();
   }
-  function mark(px, py) {
-    const tol = Math.max(24, S * .07 * (L.tolScale || 1)); let hit = false;
-    // ограничиваем окно вокруг текущей точки, чтобы ребёнок шёл по порядку
-    const from = Math.max(0, nextIdx - 25), to = Math.min(samples.length, nextIdx + 30);
-    for (let i = from; i < to; i++) { const [x, y] = X(samples[i]); if (Math.hypot(x - px, y - py) < tol) { covered[i] = true; hit = true; } }
+  function getTol() { return Math.max(24, S * .07 * (L.tolScale || 1)); }
+  function markPoint(px, py) {
+    const tol = getTol();
+    const back = 12, ahead = 22;
+    const from = Math.max(0, nextIdx - back);
+    const to = Math.min(samples.length - 1, nextIdx + ahead);
+    let hit = false;
+    // Sequential forward scan with corner-bridging (stays strictly below smallest loop gap)
+    let bestForward = -1;
+    const bridgeLim = tol * 2.0;
+    for (let i = nextIdx; i <= to; i++) {
+      const [x, y] = X(samples[i]);
+      const d = Math.hypot(x - px, y - py);
+      if (d > bridgeLim) break;
+      if (d < tol) bestForward = i;
+    }
+    if (bestForward >= nextIdx) {
+      for (let k = nextIdx; k <= bestForward; k++) covered[k] = true;
+      nextIdx = Math.max(nextIdx, bestForward + 1);
+      hit = true;
+    }
+    // Also mark nearby samples just behind/at frontier
+    const localTo = Math.min(samples.length - 1, nextIdx + 4);
+    for (let i = from; i <= localTo; i++) {
+      const [x, y] = X(samples[i]);
+      if (Math.hypot(x - px, y - py) < tol) { covered[i] = true; hit = true; }
+    }
     while (nextIdx < samples.length && covered[nextIdx]) nextIdx++;
-    let near = hit; if (!near) for (let i = 0; i < samples.length; i += 2) { const [x, y] = X(samples[i]); if (Math.hypot(x - px, y - py) < tol * 1.5) { near = true; break; } }
+    if (nextIdx >= samples.length - 2) {
+      for (let k = Math.max(0, samples.length - 2); k < samples.length; k++) covered[k] = true;
+      nextIdx = samples.length;
+    }
+    let near = hit;
+    if (!near) {
+      for (let i = 0; i < samples.length; i += 2) {
+        const [x, y] = X(samples[i]);
+        if (Math.hypot(x - px, y - py) < tol * 1.5) { near = true; break; }
+      }
+    }
     near ? onCount++ : offCount++;
+  }
+  function markSegment(x0, y0, x1, y1) {
+    if (x0 == null || y0 == null) { markPoint(x1, y1); return; }
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const stepPx = Math.max(8, getTol() * .35);
+    const steps = Math.max(1, Math.ceil(dist / stepPx));
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      markPoint(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    }
   }
   let alive = true;
   async function check() {
@@ -1430,7 +1502,8 @@ RUN.trace = (stage, L, api) => {
     const px = e.clientX - r.left, py = e.clientY - r.top;
     cur = [toNorm(px, py)];
     offCount = 0; onCount = 0;
-    mark(px, py);
+    lastPx = px; lastPy = py;
+    markPoint(px, py);
     draw();
   });
   cv.addEventListener('pointermove', e => {
@@ -1438,12 +1511,14 @@ RUN.trace = (stage, L, api) => {
     const r = cv.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     cur.push(toNorm(px, py));
-    mark(px, py);
+    markSegment(lastPx, lastPy, px, py);
+    lastPx = px; lastPy = py;
     draw();
   });
   const up = e => {
     if (!cur || e.pointerId !== activeId) return;
     activeId = null;
+    lastPx = null; lastPy = null;
     let strokeLen = 0;
     for (let i = 1; i < cur.length; i++) strokeLen += Math.hypot(cur[i][0] - cur[i - 1][0], cur[i][1] - cur[i - 1][1]);
     const total = offCount + onCount;
