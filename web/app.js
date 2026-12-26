@@ -1,6 +1,6 @@
 'use strict';
 /* ===================== Школа Колобка ===================== */
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.14.0';
 const verFoot = () => `<div class="ver-foot">Kids-Learning · v${APP_VERSION}</div>`;
 const fmtSess = sec => {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -48,7 +48,7 @@ const store = {
   }
 };
 const settings = Object.assign({
-  voice: true, voicePack: 'xenia', voiceVol: 1.0, sound: true, music: true, musicVol: 0.22, musicTrack: 'auto', limit: 15, trailMode: 'autogen',
+  voice: true, voicePack: 'xenia', voiceVol: 1.0, sound: true, music: true, musicVol: 0.22, musicTrack: 'auto', limit: 15, breakMin: 15, trailMode: 'autogen',
   readSyllables: 'auto',
   featRocket: false, featDaily: false, featStickers: false, featExtraSections: false, featOutfits: false
 }, store.get('settings', {}));
@@ -147,6 +147,10 @@ function applyAgeGroupToProfile(p, newAge, resetSkillToAge) {
 }
 function deleteProfileById(id) {
   profiles = profiles.filter(pr => pr.id !== id);
+  try {
+    if (LS) LS.removeItem('kolobok_drawings_' + id);
+    else store.set('drawings_' + id, []);
+  } catch (e) {}
   if (!profiles.length) {
     activeProfileId = null;
     saveProfiles();
@@ -156,30 +160,57 @@ function deleteProfileById(id) {
   saveProfiles();
   return true;
 }
-const SESSION_BREAK_RESET_MS = 10 * 60 * 1000;
+function drawingCtx(backFn) {
+  return {
+    app, h, $, IC, go, backScreen: backFn || (() => go(home)), verFoot,
+    speak, sfx, RATE, settings, curProfile, saveProfiles, setHero,
+    store, chEl, CH, esc, trackEvent
+  };
+}
+const IDLE_PAUSE_MS = 60 * 1000;
+const breakResetMs = () => Math.max(1, Number(settings.breakMin) || 15) * 60 * 1000;
 function loadSessionTimer() {
   const raw = store.get('session', null);
   const now = Date.now();
-  if (!raw || typeof raw !== 'object' || !raw.lastAt || (now - raw.lastAt) >= SESSION_BREAK_RESET_MS) {
-    return { sec: 0, lastAt: now, unlockedUntil: 0 };
+  const refAt = raw && typeof raw === 'object' ? (Number(raw.restSince || raw.lastAt) || 0) : 0;
+  if (!raw || typeof raw !== 'object' || !refAt || (now - refAt) >= breakResetMs()) {
+    return { sec: 0, lastAt: now, restSince: 0, unlockedUntil: 0 };
   }
   return {
     sec: Math.max(0, Number(raw.sec) || 0),
     lastAt: Number(raw.lastAt) || now,
+    restSince: Number(raw.restSince) || 0,
     unlockedUntil: Number(raw.unlockedUntil) || 0
   };
 }
 const sessionTimer = loadSessionTimer();
 const saveSessionTimer = () => store.set('session', sessionTimer);
 let lastTickAt = Date.now();
+let lastInteractionAt = Date.now();
+let restAutoResume = null;
 let saveTickAcc = 0;
 let minuteTickAcc = 0;
 let currentScreenFn = null;
 
+function noteInteraction() {
+  if (currentScreenFn === restScreen) return;
+  lastInteractionAt = Date.now();
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+  window.addEventListener(ev, noteInteraction, { passive: true, capture: true });
+});
+
+function restRemainingMs(now = Date.now()) {
+  const ref = sessionTimer.restSince || sessionTimer.lastAt || now;
+  return Math.max(0, breakResetMs() - (now - ref));
+}
 function resetSessionTimer() {
+  const now = Date.now();
   sessionTimer.sec = 0;
-  sessionTimer.lastAt = Date.now();
+  sessionTimer.lastAt = now;
+  sessionTimer.restSince = 0;
   sessionTimer.unlockedUntil = 0;
+  lastInteractionAt = now;
   saveSessionTimer();
 }
 function tickSessionTimer() {
@@ -188,14 +219,29 @@ function tickSessionTimer() {
     lastTickAt = now;
     return;
   }
-  // Если приложение было свёрнуто ≥ 10 мин — считаем, что ребёнок отдохнул
-  if (sessionTimer.lastAt && (now - sessionTimer.lastAt) >= SESSION_BREAK_RESET_MS) {
-    sessionTimer.sec = 0;
-    sessionTimer.unlockedUntil = 0;
+  const refAt = sessionTimer.restSince || sessionTimer.lastAt || 0;
+  // После перерыва / отсутствия активности >= breakMin — автоматически сбрасываем таймер и закрываем плашку отдыха
+  if (refAt && (now - refAt) >= breakResetMs()) {
+    const wasRest = (currentScreenFn === restScreen);
+    const resumeFn = restAutoResume;
+    resetSessionTimer();
+    if (wasRest) {
+      if (sfx && sfx.ok) sfx.ok();
+      if (typeof resumeFn === 'function') resumeFn();
+      else go(home);
+      return;
+    }
+  }
+  if (currentScreenFn === restScreen) {
+    lastTickAt = now;
+    const cd = $('#restCountdown');
+    if (cd) cd.textContent = `⏳ До новой игры: ${fmtSess(Math.ceil(restRemainingMs(now) / 1000))}`;
+    return;
   }
   const dt = Math.min(5, Math.max(0, (now - lastTickAt) / 1000));
   lastTickAt = now;
-  if (currentScreenFn !== restScreen && currentScreenFn !== parents && currentScreenFn !== profileEditorScreen) {
+  const isIdle = (now - lastInteractionAt) >= IDLE_PAUSE_MS;
+  if (!isIdle && currentScreenFn !== parents && currentScreenFn !== profileEditorScreen) {
     sessionTimer.sec += dt;
     sessionTimer.lastAt = now;
     saveTickAcc += dt;
@@ -207,6 +253,7 @@ function tickSessionTimer() {
       if (curProfile()) { curProfile().stats.minutes = (curProfile().stats.minutes || 0) + mins; saveProfiles(); }
     }
     if (needRest()) {
+      if (!sessionTimer.restSince) sessionTimer.restSince = now;
       saveSessionTimer();
       go(restScreen, () => go(home));
     }
@@ -220,6 +267,7 @@ document.addEventListener('visibilitychange', () => {
   } else {
     lastTickAt = Date.now();
     tickSessionTimer();
+    if (currentScreenFn !== restScreen) lastInteractionAt = Date.now();
   }
 });
 window.addEventListener('pagehide', saveSessionTimer);
@@ -255,12 +303,16 @@ if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged 
 let curSpeechPromise = Promise.resolve();
 let curSpeechResolve = null;
 let curSpeechTimer = null;
+let speechSeq = 0;
+let speechActive = false;
+function isSpeaking() { return speechActive; }
 function resolveCurSpeech() {
   if (curSpeechTimer) { clearTimeout(curSpeechTimer); curSpeechTimer = null; }
   if (curSpeechResolve) { const r = curSpeechResolve; curSpeechResolve = null; r(); }
 }
 window.__kbTtsDone = resolveCurSpeech;
 function stopSpeech() {
+  speechSeq++; speechActive = false;
   resolveCurSpeech();
   curSpeechPromise = Promise.resolve();
   if (window.KBVoices) KBVoices.stop();
@@ -279,34 +331,42 @@ function setHero(h) {
 }
 function speak(text, rate = RATE.talk, pitch = curPitch) {
   if (!settings.voice) {
+    speechSeq++; speechActive = false;
     resolveCurSpeech();
     curSpeechPromise = Promise.resolve();
     return curSpeechPromise;
   }
   const sText = String(text);
   resolveCurSpeech();
+  const mySeq = ++speechSeq;
+  speechActive = true;
+  const trackSpeech = p => {
+    const pr = Promise.resolve(p);
+    pr.finally(() => { if (speechSeq === mySeq) speechActive = false; });
+    return pr;
+  };
   if (settings.voicePack !== 'tts' && window.KBVoices) {
     const res = KBVoices.speak(sText, settings.voicePack || 'xenia', { rate, hero: curHero });
     if (res && res.handled) {
-      curSpeechPromise = res.done || Promise.resolve();
+      curSpeechPromise = trackSpeech(res.done || Promise.resolve());
       return curSpeechPromise;
     }
     KBVoices.stop();
   }
   if (window.KBMusic) KBMusic.duck(Math.max(1400, sText.length * 75));
   if (window.AndroidApp && typeof window.AndroidApp.say === 'function') {
-    curSpeechPromise = new Promise(r => {
+    curSpeechPromise = trackSpeech(new Promise(r => {
       curSpeechResolve = r;
       curSpeechTimer = setTimeout(resolveCurSpeech, Math.max(1200, sText.length * 95 + 700));
-    });
+    }));
     window.AndroidApp.say(sText.toLowerCase(), rate, pitch);
     return curSpeechPromise;
   }
   if (!('speechSynthesis' in window)) {
-    curSpeechPromise = Promise.resolve();
+    curSpeechPromise = trackSpeech(Promise.resolve());
     return curSpeechPromise;
   }
-  curSpeechPromise = new Promise(r => {
+  curSpeechPromise = trackSpeech(new Promise(r => {
     curSpeechResolve = r;
     curSpeechTimer = setTimeout(resolveCurSpeech, Math.max(1400, sText.length * 105 + 800));
     try {
@@ -323,7 +383,7 @@ function speak(text, rate = RATE.talk, pitch = curPitch) {
     } catch (e) {
       resolveCurSpeech();
     }
-  });
+  }));
   return curSpeechPromise;
 }
 
@@ -577,10 +637,12 @@ function home() {
   if (!p) return go(profileEditorScreen, { firstRun: true });
   setHero('kolobok');
   if (window.KBModules) KBModules.ensureProfileModules(p);
-  const hour = new Date().getHours();
-  const hiBase = hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
-  const hi = `${hiBase}, ${esc(p.name)}!`;
+  const hi = `Привет, ${esc(p.name)}!`;
   const dockItems = [];
+  if (window.KBDrawing) {
+    const dc = KBDrawing.countDrawings(p, store);
+    dockItems.push(`<button type="button" class="mod-btn mod-draw" data-mod="draw"><span>🎨</span><div><b>Рисовалка</b><small>${dc > 0 ? `${dc} ${ruPlural(dc, 'рисунок', 'рисунка', 'рисунков')}` : 'Мастерская и раскраски'}</small></div></button>`);
+  }
   if (window.KBModules) {
     if (settings.featRocket) {
       const f = Math.max(0, (p.rocket && p.rocket.fuel) || 0);
@@ -598,7 +660,7 @@ function home() {
       dockItems.push(`<button type="button" class="mod-btn mod-wardrobe" data-mod="wardrobe"><span>🎩</span><div><b>Гардероб</b><small>Наряды</small></div></button>`);
     }
   }
-  const dockHtml = dockItems.length ? `<div class="mod-dock">${dockItems.join('')}</div>` : '';
+  const dockHtml = dockItems.length ? `<div class="mod-dock${dockItems.length === 1 ? ' single' : ''}">${dockItems.join('')}</div>` : '';
   const el = h(`<div class="screen"><div class="top">
     <button class="prof-chip" id="profBtn" aria-label="Сменить игрока">${chEl(p.avatar, 'prof-av', p.outfit)}<span><b>${esc(p.name)}</b><small>${CH[p.avatar].name}</small></span></button>
     <div style="flex:1"></div>
@@ -627,14 +689,15 @@ function home() {
   el.querySelectorAll('.mod-btn').forEach(b => b.onclick = () => {
     sfx.tap();
     const m = b.dataset.mod;
-    if (m === 'rocket') go(KBModules.openRocketScreen);
+    if (m === 'draw') go(() => KBDrawing.openStudio(drawingCtx(() => go(home))));
+    else if (m === 'rocket') go(KBModules.openRocketScreen);
     else if (m === 'daily') go(KBModules.openDailyScreen);
     else if (m === 'stickers') go(KBModules.openStickerScreen);
     else if (m === 'wardrobe') go(KBModules.openWardrobeScreen);
   });
   el.querySelectorAll('.sec-card').forEach(b => b.onclick = () => { sfx.tap(); go(sectionScreen, b.dataset.s); });
   holdButton($('#par', el), 2000, () => go(parents));
-  const greetT = setTimeout(() => speak(`${hiBase}, ${p.name}! Я Колобок. Выбери, во что поиграем.`), 400);
+  const greetT = setTimeout(() => speak(`Привет, ${p.name}! Я Колобок. Выбери, во что поиграем.`), 400);
   cleanup = () => clearTimeout(greetT);
 }
 
@@ -907,9 +970,12 @@ function sectionScreen(sid) {
   const readToolsHtml = (sid === 'read' && window.KBReading)
     ? `<button type="button" class="read-chip" id="openLMap">🔤 Карта букв (${KBReading.masteredCount(p)}/33)</button><button type="button" class="read-chip" id="openShelf">📖 Книги (${KBReading.booksDoneCount(p)}/${KBReading.BOOKS.length})</button>`
     : '';
+  const motorToolsHtml = (sid === 'motor' && window.KBDrawing)
+    ? `<button type="button" class="read-chip" id="openStudio">🎨 Мастерская</button><button type="button" class="read-chip" id="openColoring">🖍️ Раскраски</button>`
+    : '';
   const modeSubHtml = `<div class="mode-sub">
-      <span class="lvl-pill">Автомаршрут: <b>Уровень ${curLvl} из 6</b></span>
-      <div class="read-tools">${readToolsHtml}<button type="button" class="action-chip" id="regenBtn">🎲 Обновить</button></div>
+      <span class="lvl-pill">Твой уровень: <b>${curLvl} из 6</b></span>
+      <div class="read-tools">${readToolsHtml}${motorToolsHtml}<button type="button" class="action-chip" id="regenBtn">🎲 Новые задания</button></div>
     </div>`;
 
   const finishHtml = `<div class="t-finish ${allDone ? 'done' : ''}">
@@ -1002,6 +1068,18 @@ function sectionScreen(sid) {
       go(() => KBReading.openBookshelf({ app, h, $, IC, go, backScreen: () => sectionScreen('read'), verFoot, speak, sfx, RATE, settings, curProfile, saveProfiles, setHero, starStr, renderPic }));
     };
   }
+  if ($('#openStudio', el)) {
+    $('#openStudio', el).onclick = () => {
+      sfx.tap();
+      go(() => KBDrawing.openStudio(drawingCtx(() => sectionScreen('motor')), { tab: 'draw' }));
+    };
+  }
+  if ($('#openColoring', el)) {
+    $('#openColoring', el).onclick = () => {
+      sfx.tap();
+      go(() => KBDrawing.openStudio(drawingCtx(() => sectionScreen('motor')), { tab: 'color' }));
+    };
+  }
   const regen = () => {
     let earned = 0;
     Object.keys(p.genProgress).forEach(k => {
@@ -1034,16 +1112,23 @@ function needRest() {
 function restScreen(after) {
   currentScreenFn = restScreen;
   setHero('kolobok');
+  if (!sessionTimer.restSince) {
+    sessionTimer.restSince = Date.now();
+    saveSessionTimer();
+  }
+  restAutoResume = () => {
+    if (typeof after === 'function') after();
+    else go(home);
+  };
+  cleanup = () => { restAutoResume = null; };
   const mins = Math.max(1, Math.round(sessionTimer.sec / 60));
   const addMin = settings.limit > 0 ? settings.limit : 10;
-  const el = h(`<div class="screen" id="restScreen"><div class="scroll" style="display:flex;align-items:center;justify-content:center"><div class="modal" style="margin-top:60px">${chEl('kolobok')}<h2>Пора отдохнуть</h2><p>Ты отлично позанимался (${mins} ${ruPlural(mins, 'минуту', 'минуты', 'минут')})! Глазкам нужен отдых. Давай сделаем зарядку «Котик проснулся»: потянись, покрути плечиками и посмотри в окно.</p><div class="row"><button class="big-btn hold" id="un" style="--c:#5C6B8A;--cd:#3E4A63;--fg:#fff"><span class="fillbar"></span>Взрослый: ещё +${addMin} мин (держать 3 с)</button></div></div></div></div>`);
+  const cdInit = fmtSess(Math.ceil(restRemainingMs() / 1000));
+  const el = h(`<div class="screen" id="restScreen"><div class="scroll" style="display:flex;align-items:center;justify-content:center"><div class="modal" style="margin-top:60px">${chEl('kolobok')}<h2>Пора отдохнуть</h2><p>Ты отлично позанимался (${mins} ${ruPlural(mins, 'минуту', 'минуты', 'минут')})! Глазкам нужен отдых. Давай сделаем зарядку «Котик проснулся»: потянись, покрути плечиками и посмотри в окно.</p><div class="rest-cd" id="restCountdown">⏳ До новой игры: ${cdInit}</div><div class="row"><button class="big-btn hold" id="un" style="--c:#5C6B8A;--cd:#3E4A63;--fg:#fff"><span class="fillbar"></span>Взрослый: ещё +${addMin} мин (держать 3 с)</button></div></div></div></div>`);
   app.appendChild(el);
   speak('Ты отлично позанимался! Пора отдохнуть. Потянись, как котик, и посмотри в окно.');
   holdButton($('#un', el), 3000, () => {
-    sessionTimer.sec = 0;
-    sessionTimer.unlockedUntil = 0;
-    sessionTimer.lastAt = Date.now();
-    saveSessionTimer();
+    resetSessionTimer();
     if (typeof after === 'function') after();
     else go(home);
   });
@@ -1073,7 +1158,7 @@ function lesson(sid, idx, opts = {}) {
     ? `Миссия дня · ${tierLbl}`
     : mode === 'endless'
       ? `Тренировка · ${tierLbl}`
-      : `${mode === 'autogen' ? 'Авто-занятие' : 'Занятие'} ${idx + 1} из ${listLen} · ${tierLbl}`;
+      : `Занятие ${idx + 1} из ${listLen} · ${tierLbl}`;
 
   setHero(s.guide);
   const icColor = s.id === 'puzzle' ? 'var(--puzzle-d)' : s.color;
@@ -1102,6 +1187,7 @@ function lesson(sid, idx, opts = {}) {
       return t ? api.say(t, o) : Promise.resolve();
     },
     dots(n, k) { if (n > 8) { $('#dots', el).innerHTML = `<span class="pill" style="font-size:14px;padding:6px 12px">${k} / ${n}</span>`; return; } $('#dots', el).innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join(''); },
+    waitSpeech() { return curSpeechPromise; },
     onHint(fn) { hintFn = fn; },
     done(tol = 0, extraPen = 0) {
       if (finished) return; finished = true;
@@ -1142,14 +1228,20 @@ function lesson(sid, idx, opts = {}) {
       })();
     }
   };
+  const isMusicLesson = sid === 'musiclab' || ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'].includes(L.type);
+  if (isMusicLesson && window.KBMusic) KBMusic.setEnabled(false);
   $('#bk', el).onclick = () => mode === 'daily' && typeof opts.onDailyDone === 'function' ? opts.onDailyDone() : go(sectionScreen, sid);
   $('#rep', el).onclick = () => speak(lastSay);
   $('#hint', el).onclick = () => { hints++; if (hintFn) hintFn(); else api.say(L.hint, { rate: RATE.hint }); };
-  const autoSpeakHint = ['trace', 'memory', 'simon', 'whack', 'bihand', 'mirror', 'jigsaw', 'maze'].includes(L.type);
+  const autoSpeakHint = ['trace', 'finishdraw', 'memory', 'simon', 'whack', 'bihand', 'mirror', 'jigsaw', 'maze', 'xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'].includes(L.type);
   api.say(L.hint, { rate: RATE.hint, silent: !autoSpeakHint });
   const runner = RUN[L.type];
   const innerCleanup = runner(stage, L, api) || null;
-  cleanup = () => { lessonAlive = false; if (typeof innerCleanup === 'function') innerCleanup(); };
+  cleanup = () => {
+    lessonAlive = false;
+    if (typeof innerCleanup === 'function') innerCleanup();
+    if (isMusicLesson && window.KBMusic) KBMusic.setEnabled(settings.music);
+  };
 }
 function result(el, s, sid, idx, st, meta = {}) {
   sfx.win();
@@ -1209,17 +1301,44 @@ RUN.trace = (stage, L, api) => {
   const label = h('<div class="task-label"></div>'); stage.appendChild(label);
   const reset = h(`<button class="mini-btn">Заново</button>`); stage.appendChild(reset);
   const ctx = cv.getContext('2d');
-  let W, H, S, ox, oy, dpr, pi = 0, samples, covered, strokes = [], cur = null, activeId = null, offCount = 0, onCount = 0, complete = false, nextIdx = 0;
+  let W, H, S, ox, oy, dpr, pi = 0, samples, covered, fading = [], cur = null, activeId = null, offCount = 0, onCount = 0, complete = false, nextIdx = 0;
+  let warnBusy = false, lastWarnAt = 0, doodleCount = 0, guidePulseUntil = 0, animRaf = 0;
   const finishEmoji = ['🥕', '🍓', '🌼', '🍎', '⭐', '🥕', '🐚', '❤️', '✏️', '🏆', '✏️', '🔢'];
+  function scheduleAnim() {
+    if (animRaf || !alive) return;
+    animRaf = requestAnimationFrame(() => {
+      animRaf = 0;
+      if (!alive) return;
+      draw();
+    });
+  }
+  function pulseGuide(ms = 2200) {
+    guidePulseUntil = Math.max(guidePulseUntil, performance.now() + ms);
+    scheduleAnim();
+  }
+  function notifyOnce(msg, speakText, { mistake = false } = {}) {
+    pulseGuide(2200);
+    const now = Date.now();
+    if (warnBusy || isSpeaking() || (now - lastWarnAt) < 4500) return;
+    warnBusy = true;
+    const p = mistake
+      ? api.bad(msg, { speak: speakText })
+      : api.say(msg, { speak: speakText });
+    Promise.resolve(p).finally(() => {
+      warnBusy = false;
+      lastWarnAt = Date.now();
+    });
+  }
   function size() { dpr = window.devicePixelRatio || 1; const r = stage.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); S = Math.min(W, H - 50) * .9; ox = (W - S) / 2; oy = 40 + (H - 40 - S) / 2; draw(); }
   const X = p => [ox + p[0] * S, oy + p[1] * S];
   const toNorm = (px, py) => [(px - ox) / (S || 1), (py - oy) / (S || 1)];
   function load() {
-    const P0 = L.paths[pi]; samples = resample(P0.p); covered = new Array(samples.length).fill(false); strokes = []; cur = null; activeId = null; complete = false; nextIdx = 0;
+    const P0 = L.paths[pi]; samples = resample(P0.p); covered = new Array(samples.length).fill(false); fading = []; cur = null; activeId = null; complete = false; nextIdx = 0; doodleCount = 0; guidePulseUntil = 0;
     label.textContent = P0.n; api.dots(L.paths.length, pi); draw();
   }
   function draw() {
     if (!samples) return;
+    const now = performance.now();
     ctx.clearRect(0, 0, W, H);
     // dotted grid paper
     ctx.fillStyle = '#E1E9F8'; for (let x = 20; x < W; x += 28) for (let y = 20; y < H; y += 28) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill(); }
@@ -1231,16 +1350,49 @@ RUN.trace = (stage, L, api) => {
     // covered
     ctx.strokeStyle = complete ? '#22C55E' : api.color; ctx.lineWidth = lw * .55;
     for (let i = 1; i < samples.length; i++) if (covered[i] && covered[i - 1]) { const a = X(samples[i - 1]), b = X(samples[i]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
-    // user strokes (normalized so resize/rotate keeps them aligned)
-    ctx.strokeStyle = 'rgba(33,42,62,.32)'; ctx.lineWidth = 5;
-    strokes.forEach(st => { ctx.beginPath(); st.forEach((np, i) => { const [x, y] = X(np); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); });
+    // fading trails (normalized so resize/rotate keeps them aligned, vanish smoothly after lift)
+    fading = fading.filter(st => (now - st.start) < st.dur);
+    fading.forEach(st => {
+      const a = Math.max(0, 1 - (now - st.start) / st.dur) * (st.offTrack ? .24 : .26);
+      ctx.strokeStyle = st.offTrack ? `rgba(148,163,184,${a})` : `rgba(33,42,62,${a})`;
+      ctx.lineWidth = 4.5;
+      ctx.setLineDash(st.offTrack ? [4, 8] : []);
+      ctx.beginPath();
+      st.pts.forEach((np, i) => { const [x, y] = X(np); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    // active stroke while finger is down
+    if (cur && cur.length > 1) {
+      const offNow = onCount === 0 && offCount > 4;
+      ctx.strokeStyle = offNow ? 'rgba(148,163,184,.38)' : 'rgba(33,42,62,.20)';
+      ctx.lineWidth = offNow ? 4 : 4.5;
+      ctx.setLineDash(offNow ? [4, 8] : []);
+      ctx.beginPath();
+      cur.forEach((np, i) => { const [x, y] = X(np); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // direction arrow + start / finish
     const [sx, sy] = X(samples[0]), last = samples[samples.length - 1], [ex, ey] = X(last);
     const closed = Math.hypot(last[0] - samples[0][0], last[1] - samples[0][1]) < .03;
     if (!closed) { const eIdx = (L._idx != null ? L._idx : Math.max(0, MOTOR.indexOf(L))) % finishEmoji.length; ctx.font = `${lw * 1.1}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(finishEmoji[eIdx] || '🥕', ex, ey); }
     ctx.fillStyle = '#22C55E'; ctx.beginPath(); ctx.arc(sx, sy, lw * .42, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, lw * .16, 0, 7); ctx.fill();
     // next-point guide
-    if (!complete) { const g = samples[Math.min(samples.length - 1, nextIdx + 6)]; const [gx, gy] = X(g); ctx.strokeStyle = '#22C55E'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(gx, gy, lw * .3, 0, 7); ctx.stroke(); }
+    if (!complete) {
+      const g = samples[Math.min(samples.length - 1, nextIdx + 6)];
+      const [gx, gy] = X(g);
+      if (guidePulseUntil > now) {
+        const t = (now % 900) / 900;
+        ctx.strokeStyle = `rgba(34,197,94,${(1 - t) * .55})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(gx, gy, lw * (.32 + t * .42), 0, 7);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#22C55E'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(gx, gy, lw * .3, 0, 7); ctx.stroke();
+    }
+    if ((fading.length > 0 || (!complete && guidePulseUntil > now)) && alive) scheduleAnim();
   }
   function mark(px, py) {
     const tol = Math.max(24, S * .07 * (L.tolScale || 1)); let hit = false;
@@ -1277,7 +1429,6 @@ RUN.trace = (stage, L, api) => {
     const r = cv.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     cur = [toNorm(px, py)];
-    strokes.push(cur);
     offCount = 0; onCount = 0;
     mark(px, py);
     draw();
@@ -1293,9 +1444,38 @@ RUN.trace = (stage, L, api) => {
   const up = e => {
     if (!cur || e.pointerId !== activeId) return;
     activeId = null;
+    let strokeLen = 0;
+    for (let i = 1; i < cur.length; i++) strokeLen += Math.hypot(cur[i][0] - cur[i - 1][0], cur[i][1] - cur[i - 1][1]);
     const total = offCount + onCount;
     const doneNow = covered.filter(Boolean).length / covered.length > .92;
-    if (!doneNow && total > 12 && offCount / total > .35) api.bad('Старайся вести пальчик по дорожке. Продолжай с того места, где остановился!');
+    if (cur.length > 1) {
+      fading.push({ pts: cur, start: performance.now(), dur: 380, offTrack: onCount === 0 && offCount > 4 });
+      scheduleAnim();
+    }
+    if (!doneNow) {
+      if (onCount === 0 && (offCount >= 5 || strokeLen >= 0.05)) {
+        doodleCount++;
+        if (doodleCount % 2 === 1) {
+          notifyOnce(
+            'Какой классный рисунок! Сейчас давай проведём пальчиком по дорожке — а порисовать сможем в Мастерской!',
+            'Какой классный рисунок! Сейчас давай проведём пальчиком по дорожке — а порисовать сможем в Мастерской!',
+            { mistake: false }
+          );
+        } else {
+          notifyOnce(
+            'Порисуем чуть позже! Сейчас поставь пальчик на зелёный кружок и веди по дорожке.',
+            'Поставь пальчик на зелёный кружок и веди по дорожке!',
+            { mistake: false }
+          );
+        }
+      } else if (onCount > 0 && total > 12 && offCount / total > .35) {
+        notifyOnce(
+          'Старайся вести пальчик по дорожке. Продолжай с того места, где остановился!',
+          'Старайся вести пальчик по дорожке. Продолжай с того места, где остановился!',
+          { mistake: true }
+        );
+      }
+    }
     cur = null;
     check();
     draw();
@@ -1306,8 +1486,11 @@ RUN.trace = (stage, L, api) => {
   reset.onclick = () => load();
   api.onHint(() => { api.say('Начни с зелёного кружка. Зелёное колечко показывает, куда вести дальше.', { rate: RATE.hint }); });
   window.addEventListener('resize', size); load(); requestAnimationFrame(size);
-  return () => { alive = false; window.removeEventListener('resize', size); };
+  return () => { alive = false; if (animRaf) cancelAnimationFrame(animRaf); window.removeEventListener('resize', size); };
 };
+
+/* ---- FINISH DRAW (творческое «Дорисуй картинку») ---- */
+RUN.finishdraw = (stage, L, api) => window.KBDrawing ? KBDrawing.runFinishDraw(stage, L, api, drawingCtx()) : null;
 
 /* ---- generic choice tasks ---- */
 function choiceTasks(stage, api, tasks, { tol = 0, onDone, onStep } = {}) {
@@ -2204,6 +2387,7 @@ function parents() {
     <div class="setting">Голос персонажей<button class="toggle ${settings.voice ? 'on' : ''}" data-k="voice" aria-label="Голос"></button></div>
     <div class="setting">Звуки<button class="toggle ${settings.sound ? 'on' : ''}" data-k="sound" aria-label="Звуки"></button></div>
     <div class="setting">Лимит за сеанс<div class="seg" id="limSeg">${[5, 10, 15, 20, 0].map(v => `<button data-l="${v}" class="${settings.limit === v ? 'on' : ''}">${v ? v + ' мин' : 'нет'}</button>`).join('')}</div></div>
+    <div class="setting">Перерыв (автосброс)<div class="seg" id="brkSeg">${[10, 15, 20, 30].map(v => `<button data-b="${v}" class="${(settings.breakMin || 15) === v ? 'on' : ''}">${v} мин</button>`).join('')}</div></div>
     <div class="setting">Подсветка слогов<div class="seg" id="sylSeg">${[['auto', 'Авто'], ['on', 'Вкл'], ['off', 'Выкл']].map(([v, lbl]) => `<button data-sy="${v}" class="${(settings.readSyllables || 'auto') === v ? 'on' : ''}">${lbl}</button>`).join('')}</div></div>
     <div class="setting"><span id="sessInfo">${sessLabelHtml()}</span><button type="button" class="big-btn ghost" id="rsTimer" style="font-size:13px;padding:6px 12px">Сбросить таймер</button></div>
     <div class="setting">Сбросить прогресс (${esc(p.name)})<button class="big-btn ghost" id="rs" style="font-size:14px;padding:8px 14px">Сбросить</button></div>
@@ -2376,6 +2560,12 @@ function parents() {
     el.querySelectorAll('#limSeg button').forEach(x => x.classList.toggle('on', x === b));
     const si = $('#sessInfo', el);
     if (si) si.innerHTML = sessLabelHtml();
+  });
+  el.querySelectorAll('#brkSeg button').forEach(b => b.onclick = () => {
+    settings.breakMin = +b.dataset.b;
+    saveSettings();
+    el.querySelectorAll('#brkSeg button').forEach(x => x.classList.toggle('on', x === b));
+    sfx.tap();
   });
   el.querySelectorAll('#sylSeg button').forEach(b => b.onclick = () => {
     settings.readSyllables = b.dataset.sy;
