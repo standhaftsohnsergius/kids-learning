@@ -86,6 +86,7 @@
 
   const STICKERS = [
     // Лесные друзья
+    { id: 'st_kolobok', e: '{kolobok}', name: 'Колобок', grp: 'friends' },
     { id: 'st_cat',    e: '🐱', name: 'Котик',     grp: 'friends' },
     { id: 'st_bear',   e: '🐻', name: 'Мишка',     grp: 'friends' },
     { id: 'st_bunny',  e: '🐰', name: 'Зайка',     grp: 'friends' },
@@ -210,11 +211,12 @@
     if (!Array.isArray(p.daily.doneSteps)) p.daily.doneSteps = [];
     if (!p.stickers || typeof p.stickers !== 'object') {
       p.stickers = {
-        unlocked: ['st_cat', 'st_sun', 'st_rocket', 'st_flower'],
+        unlocked: ['st_kolobok', 'st_cat', 'st_sun', 'st_rocket', 'st_flower'],
         placed: { meadow: [], space: [] }
       };
     }
-    if (!Array.isArray(p.stickers.unlocked)) p.stickers.unlocked = ['st_cat', 'st_sun', 'st_rocket', 'st_flower'];
+    if (!Array.isArray(p.stickers.unlocked)) p.stickers.unlocked = ['st_kolobok', 'st_cat', 'st_sun', 'st_rocket', 'st_flower'];
+    else if (!p.stickers.unlocked.includes('st_kolobok')) p.stickers.unlocked.unshift('st_kolobok');
     if (!p.stickers.placed || typeof p.stickers.placed !== 'object') p.stickers.placed = { meadow: [], space: [] };
     if (!Array.isArray(p.stickers.placed.meadow)) p.stickers.placed.meadow = [];
     if (!Array.isArray(p.stickers.placed.space)) p.stickers.placed.space = [];
@@ -1767,7 +1769,8 @@
           const st = STICKERS.find(s => s.id === it.id);
           if (!st) return '';
           const sz = it.s || 1.0;
-          return `<div class="st-item ${selUid === it.u ? 'sel' : ''}" data-u="${it.u}" style="left:${it.x}%;top:${it.y}%;font-size:${Math.round(42 * sz)}px">${st.e}</div>`;
+          const pic = (C && C.renderPic) ? C.renderPic(st.e) : st.e;
+          return `<div class="st-item ${selUid === it.u ? 'sel' : ''}" data-u="${it.u}" style="left:${it.x}%;top:${it.y}%;font-size:${Math.round(42 * sz)}px">${pic}</div>`;
         }).join('');
       ctrl.style.display = selUid ? 'flex' : 'none';
 
@@ -1806,8 +1809,9 @@
       const unlocked = new Set(p.stickers.unlocked);
       tray.innerHTML = STICKERS.map(st => {
         const ok = unlocked.has(st.id);
+        const pic = (C && C.renderPic) ? C.renderPic(st.e) : st.e;
         return `<button type="button" class="st-pick ${ok ? '' : 'locked'}" data-sid="${st.id}" ${ok ? '' : 'disabled'} title="${C.esc(st.name)}">
-          <span>${ok ? st.e : '🔒'}</span>
+          <span>${ok ? pic : '🔒'}</span>
         </button>`;
       }).join('');
       tray.querySelectorAll('[data-sid]').forEach(btn => btn.onclick = () => {
@@ -2309,7 +2313,7 @@
         const ans = SEASONS[i % 4];
         const clue = ans.clues[C.rnd(ans.clues.length)];
         return {
-          display: `<div class="season-clue">${clue}</div>`,
+          display: `<div class="season-clue">${(C && C.renderPic) ? C.renderPic(clue) : clue}</div>`,
           prompt: 'Какое это время года?',
           options: SEASONS.map(s => ({ html: `${s.e} ${s.n}`, txt: 1, correct: s.n === ans.n }))
         };
@@ -2354,7 +2358,7 @@
         return {
           display: `<div class="q-word">${hab.e} Кто живёт: ${hab.n.toLowerCase()}?</div>`,
           prompt: `Кто живёт ${hab.n.toLowerCase()}?`,
-          options: C.shuffle([ans, ...wrongs]).map(em => ({ html: em, correct: em === ans }))
+          options: C.shuffle([ans, ...wrongs]).map(em => ({ html: (C && C.renderPic) ? C.renderPic(em) : em, correct: em === ans }))
         };
       });
       return C.choiceTasks(stage, api, tasks, { tol: 0 });

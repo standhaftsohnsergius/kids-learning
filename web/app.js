@@ -1,6 +1,6 @@
 'use strict';
 /* ===================== Школа Колобка ===================== */
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.13.0';
 const verFoot = () => `<div class="ver-foot">Kids-Learning · v${APP_VERSION}</div>`;
 const fmtSess = sec => {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -48,14 +48,14 @@ const store = {
   }
 };
 const settings = Object.assign({
-  voice: true, voicePack: 'cast', voiceVol: 1.0, sound: true, music: true, musicVol: 0.22, musicTrack: 'auto', limit: 15, trailMode: 'autogen',
+  voice: true, voicePack: 'xenia', voiceVol: 1.0, sound: true, music: true, musicVol: 0.22, musicTrack: 'auto', limit: 15, trailMode: 'autogen',
   readSyllables: 'auto',
   featRocket: false, featDaily: false, featStickers: false, featExtraSections: false, featOutfits: false
 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
-if (!settings.castDefaulted) {
-  if (settings.voicePack === 'xenia') settings.voicePack = 'cast';
-  settings.castDefaulted = true;
+if (!settings.v113VoiceSafe) {
+  if (!settings.voicePack || settings.voicePack === 'cast') settings.voicePack = 'xenia';
+  settings.v113VoiceSafe = true;
   saveSettings();
 }
 function applyVoiceVolume() {
@@ -69,7 +69,7 @@ function applyVoiceVolume() {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const makeId = () => 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
 function makeProfile(name, avatar, ageGroup) {
-  const ag = KBEngine.AGE_GROUPS[ageGroup] ? ageGroup : '5-6';
+  const ag = (ageGroup && KBEngine.AGE_GROUPS[ageGroup]) ? ageGroup : 'auto';
   return {
     id: makeId(),
     name: (name || 'Друг').trim().slice(0, 12) || 'Друг',
@@ -78,11 +78,12 @@ function makeProfile(name, avatar, ageGroup) {
     progress: {},
     genProgress: {},
     genTrailSkill: {},
+    genSteps: {},
     bankedStars: 0,
     letterStats: {},
     booksRead: {},
     genSeed: { motor: 1, neuro: 1, read: 1, puzzle: 1, math: 1, musiclab: 1, world: 1 },
-    skill: KBEngine.defaultSkill(ag),
+    skill: KBEngine.defaultSkill(ag !== 'auto' ? ag : null),
     history: [],
     stats: { minutes: 0, sessions: 0, lessons: 0, endless: 0 }
   };
@@ -100,7 +101,7 @@ function ensureProfiles() {
     const oldProg = store.get('progress', null);
     const oldStats = store.get('stats', null);
     if ((oldProg && Object.keys(oldProg).length) || (oldStats && oldStats.lessons > 0)) {
-      const p = makeProfile('Друг', 'kolobok', '5-6');
+      const p = makeProfile('Друг', 'kolobok');
       p.progress = oldProg && typeof oldProg === 'object' ? oldProg : {};
       if (oldStats && typeof oldStats === 'object') {
         p.stats = Object.assign(p.stats, oldStats);
@@ -111,16 +112,17 @@ function ensureProfiles() {
     }
   }
   profiles.forEach(p => {
-    p.ageGroup = KBEngine.AGE_GROUPS[p.ageGroup] ? p.ageGroup : '5-6';
+    p.ageGroup = (p.ageGroup && (p.ageGroup === 'auto' || KBEngine.AGE_GROUPS[p.ageGroup])) ? p.ageGroup : 'auto';
     p.avatar = CH[p.avatar] ? p.avatar : 'kolobok';
     p.progress = p.progress && typeof p.progress === 'object' ? p.progress : {};
     p.genProgress = p.genProgress && typeof p.genProgress === 'object' ? p.genProgress : {};
     p.genTrailSkill = p.genTrailSkill && typeof p.genTrailSkill === 'object' ? p.genTrailSkill : {};
+    p.genSteps = p.genSteps && typeof p.genSteps === 'object' ? p.genSteps : {};
     p.bankedStars = Number(p.bankedStars) || 0;
     p.letterStats = p.letterStats && typeof p.letterStats === 'object' ? p.letterStats : {};
     p.booksRead = p.booksRead && typeof p.booksRead === 'object' ? p.booksRead : {};
     p.genSeed = Object.assign({ motor: 1, neuro: 1, read: 1, puzzle: 1, math: 1, musiclab: 1, world: 1 }, p.genSeed || {});
-    p.skill = Object.assign(KBEngine.defaultSkill(p.ageGroup), p.skill || {});
+    p.skill = Object.assign(KBEngine.defaultSkill(KBEngine.AGE_GROUPS[p.ageGroup] ? p.ageGroup : null), p.skill || {});
     p.history = Array.isArray(p.history) ? p.history : [];
     p.stats = Object.assign({ minutes: 0, sessions: 0, lessons: 0, endless: 0 }, p.stats || {});
   });
@@ -284,7 +286,7 @@ function speak(text, rate = RATE.talk, pitch = curPitch) {
   const sText = String(text);
   resolveCurSpeech();
   if (settings.voicePack !== 'tts' && window.KBVoices) {
-    const res = KBVoices.speak(sText, settings.voicePack || 'cast', { rate, hero: curHero });
+    const res = KBVoices.speak(sText, settings.voicePack || 'xenia', { rate, hero: curHero });
     if (res && res.handled) {
       curSpeechPromise = res.done || Promise.resolve();
       return curSpeechPromise;
@@ -359,6 +361,22 @@ const chEl = (id, cls = '', outfitOverride = null) => {
   }
   return `<div class="ch ${cls}">${svg}</div>`;
 };
+const HERO_EMOJI_MAP = { '🐻': 'bear', '🦊': 'fox', '🐰': 'bunny', '🐇': 'bunny', '🦉': 'owl', '🦔': 'hedgehog' };
+const heroInline = id => {
+  if (!CH[id]) return '';
+  const uid = ++svgUid;
+  const svg = CH[id].svg
+    .replace(/id="(g_[^"]+)"/g, `id="$1_${uid}"`)
+    .replace(/url\(#(g_[^)]+)\)/g, `url(#$1_${uid})`);
+  return `<span class="hero-pic" role="img" aria-label="${CH[id].name}">${svg}</span>`;
+};
+const renderPic = raw => {
+  if (raw == null) return '';
+  return String(raw)
+    .replace(/\{(kolobok|bear|fox|bunny|owl|hedgehog)\}/g, (_, id) => heroInline(id))
+    .replace(/🐻(?!\u200D)|🦊|🐰|🐇|🦉|🦔/g, m => heroInline(HERO_EMOJI_MAP[m]));
+};
+window.renderPic = renderPic;
 
 /* ---------- scenes for jigsaw ---------- */
 function nest(id, x, y, s) { return CH[id].svg.replace('<svg ', `<svg x="${x}" y="${y}" width="${s}" height="${s}" `); }
@@ -562,7 +580,6 @@ function home() {
   const hour = new Date().getHours();
   const hiBase = hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
   const hi = `${hiBase}, ${esc(p.name)}!`;
-  const ag = KBEngine.AGE_GROUPS[p.ageGroup] || KBEngine.AGE_GROUPS['5-6'];
   const dockItems = [];
   if (window.KBModules) {
     if (settings.featRocket) {
@@ -583,7 +600,7 @@ function home() {
   }
   const dockHtml = dockItems.length ? `<div class="mod-dock">${dockItems.join('')}</div>` : '';
   const el = h(`<div class="screen"><div class="top">
-    <button class="prof-chip" id="profBtn" aria-label="Сменить игрока">${chEl(p.avatar, 'prof-av', p.outfit)}<span><b>${esc(p.name)}</b><small>${ag.short} лет</small></span></button>
+    <button class="prof-chip" id="profBtn" aria-label="Сменить игрока">${chEl(p.avatar, 'prof-av', p.outfit)}<span><b>${esc(p.name)}</b><small>${CH[p.avatar].name}</small></span></button>
     <div style="flex:1"></div>
     <div class="top-acts">
       <button type="button" class="icon-btn sm-bar ${settings.music ? 'music-on' : ''}" id="musicBtn" aria-label="Фоновая музыка" title="Фоновая музыка">${settings.music ? IC.music : IC.musicOff}</button>
@@ -626,14 +643,13 @@ function profilePickerScreen(editMode = false) {
   setHero('kolobok');
   const active = curProfile();
   const cards = profiles.map(p => {
-    const ag = KBEngine.AGE_GROUPS[p.ageGroup] || KBEngine.AGE_GROUPS['5-6'];
     const on = active && p.id === active.id;
     if (editMode) {
       return `<div class="prof-card editing ${on ? 'on' : ''}">
         ${on ? '<span class="prof-cur">Сейчас</span>' : ''}
         ${chEl(p.avatar, 'prof-big-av')}
         <b>${esc(p.name)}</b>
-        <small>${ag.label}</small>
+        <small>${CH[p.avatar].name}</small>
         <div class="prof-card-acts">
           <button type="button" class="icon-btn sm" data-ed="${esc(p.id)}" aria-label="Изменить">✎</button>
           <button type="button" class="icon-btn sm del" data-del="${esc(p.id)}" aria-label="Удалить">✕</button>
@@ -644,7 +660,7 @@ function profilePickerScreen(editMode = false) {
       ${on ? '<span class="prof-cur">Сейчас</span>' : ''}
       ${chEl(p.avatar, 'prof-big-av')}
       <b>${esc(p.name)}</b>
-      <small>${ag.label}</small>
+      <small>${CH[p.avatar].name}</small>
       <span class="prof-st">★ ${totalStars(p)}</span>
     </button>`;
   }).join('');
@@ -693,7 +709,6 @@ function profileEditorScreen(opts = {}) {
   const firstRun = !!opts.firstRun;
   let name = editing ? editing.name : '';
   let avatar = editing ? editing.avatar : 'kolobok';
-  let ageGroup = editing ? editing.ageGroup : '5-6';
   setHero(avatar);
 
   const kbHtml = KBEngine.KB_ROWS.map(row => `<div class="kb-row">${row.map(ch => {
@@ -723,12 +738,6 @@ function profileEditorScreen(opts = {}) {
 
     <div class="ed-sec-title">Выбери своего героя</div>
     <div class="av-grid">${avKeys.map(k => `<button type="button" class="av-btn ${k === avatar ? 'on' : ''}" data-av="${k}" aria-label="${CH[k].name}">${chEl(k)}<small>${CH[k].name}</small></button>`).join('')}</div>
-
-    <div class="ed-sec-title">Сколько тебе лет?</div>
-    <div class="age-grid">${KBEngine.AGE_ORDER.map(id => {
-      const g = KBEngine.AGE_GROUPS[id];
-      return `<button type="button" class="age-btn ${id === ageGroup ? 'on' : ''}" data-age="${id}"><span class="age-em">${g.emoji}</span><b>${g.label}</b><small>${g.sub}</small></button>`;
-    }).join('')}</div>
 
     <div class="ed-submit">
       <button type="button" class="big-btn" id="saveProf" style="--c:var(--ok);--cd:var(--ok-d);--fg:#fff">${editing ? 'Сохранить' : 'Поехали играть! 🚀'}</button>
@@ -776,29 +785,18 @@ function profileEditorScreen(opts = {}) {
     sfx.tap();
     speak(`Я ${CH[avatar].name}!`);
   });
-  el.querySelectorAll('.age-btn').forEach(b => b.onclick = () => {
-    ageGroup = b.dataset.age;
-    el.querySelectorAll('.age-btn').forEach(x => x.classList.toggle('on', x === b));
-    sfx.tap();
-    speak(KBEngine.AGE_GROUPS[ageGroup].label);
-  });
 
   const finish = useDefault => {
     const finalName = useDefault ? 'Друг' : (profileTitleName(name) || 'Друг');
     if (editing) {
       editing.name = finalName;
       editing.avatar = avatar;
-      if (editing.ageGroup !== ageGroup) {
-        applyAgeGroupToProfile(editing, ageGroup, true);
-      } else {
-        editing.ageGroup = ageGroup;
-      }
       saveProfiles();
       sfx.ok();
       if (opts.onDone) opts.onDone(); else go(parents);
       return;
     }
-    const p = makeProfile(finalName, avatar, ageGroup);
+    const p = makeProfile(finalName, avatar);
     p.stats.sessions = 1;
     profiles.push(p);
     activeProfileId = p.id;
@@ -841,7 +839,7 @@ function profileEditorScreen(opts = {}) {
     }
   };
   window.addEventListener('keydown', onKey);
-  const greetT = setTimeout(() => speak(editing ? 'Можно поменять имя, героя или возраст.' : 'Привет! Я Колобок. Как тебя зовут? Нажимай буквы!'), 350);
+  const greetT = setTimeout(() => speak(editing ? 'Можно поменять имя или героя.' : 'Привет! Я Колобок. Как тебя зовут? Нажимай буквы!'), 350);
   cleanup = () => { clearTimeout(greetT); window.removeEventListener('keydown', onKey); };
 }
 
@@ -871,7 +869,7 @@ function sectionScreen(sid) {
   const genList = KBEngine.generateTrail(sid, p);
   const ls = genList;
   const skillVal = KBEngine.getSkill(p, sid);
-  const skillLbl = KBEngine.SKILL_LABELS(skillVal);
+  const curLvl = KBEngine.levelOf(skillVal);
 
   const done = ls.filter((_, i) => starsOf(sid, i, mode, p) > 0).length;
   const secStars = ls.reduce((sum, _, i) => sum + starsOf(sid, i, mode, p), 0);
@@ -885,9 +883,7 @@ function sectionScreen(sid) {
     const side = i % 2 === 0 ? 'left' : 'right';
     const shift = (i % 4 === 1 || i % 4 === 2) ? 'shift' : '';
     const deco = i % 2 === 1 ? `<span class="t-deco" aria-hidden="true">${decos[Math.floor(i / 2) % decos.length]}</span>` : '';
-    const lAge = l.age || KBEngine.groupOfSkill(l._diff || skillVal);
-    const isMatch = lAge === p.ageGroup;
-    const ageLabel = (KBEngine.AGE_GROUPS[lAge] && KBEngine.AGE_GROUPS[lAge].short) || lAge;
+    const lLvl = l._level || KBEngine.levelOf(l._diff || skillVal);
     return `<div class="t-row ${side} ${shift} ${state}">
       ${deco}
       <button class="t-hit ${state}" data-i="${i}">
@@ -898,7 +894,7 @@ function sectionScreen(sid) {
         </span>
         <span class="t-card ${state}">
           <span class="t-info">
-            <span class="t-meta"><span class="t-age ${isMatch ? 'match' : ''}">${ageLabel}</span></span>
+            <span class="t-meta"><span class="t-age ${lLvl === curLvl ? 'match' : ''}">Ур. ${lLvl}</span></span>
             <b>${l.t}</b>
             <small>${l.s}</small>
           </span>
@@ -912,7 +908,7 @@ function sectionScreen(sid) {
     ? `<button type="button" class="read-chip" id="openLMap">🔤 Карта букв (${KBReading.masteredCount(p)}/33)</button><button type="button" class="read-chip" id="openShelf">📖 Книги (${KBReading.booksDoneCount(p)}/${KBReading.BOOKS.length})</button>`
     : '';
   const modeSubHtml = `<div class="mode-sub">
-      <span class="lvl-pill">Автомаршрут: <b>${skillLbl}</b></span>
+      <span class="lvl-pill">Автомаршрут: <b>Уровень ${curLvl} из 6</b></span>
       <div class="read-tools">${readToolsHtml}<button type="button" class="action-chip" id="regenBtn">🎲 Обновить</button></div>
     </div>`;
 
@@ -1003,7 +999,7 @@ function sectionScreen(sid) {
   if ($('#openShelf', el)) {
     $('#openShelf', el).onclick = () => {
       sfx.tap();
-      go(() => KBReading.openBookshelf({ app, h, $, IC, go, backScreen: () => sectionScreen('read'), verFoot, speak, sfx, RATE, settings, curProfile, saveProfiles, setHero, starStr }));
+      go(() => KBReading.openBookshelf({ app, h, $, IC, go, backScreen: () => sectionScreen('read'), verFoot, speak, sfx, RATE, settings, curProfile, saveProfiles, setHero, starStr, renderPic }));
     };
   }
   const regen = () => {
@@ -1016,8 +1012,8 @@ function sectionScreen(sid) {
     });
     p.bankedStars = (Number(p.bankedStars) || 0) + earned;
     p.genSeed[sid] = ((p.genSeed[sid] || 1) + 1);
-    p.genTrailSkill = p.genTrailSkill && typeof p.genTrailSkill === 'object' ? p.genTrailSkill : {};
-    p.genTrailSkill[sid] = KBEngine.getSkill(p, sid);
+    if (p.genSteps && typeof p.genSteps === 'object') delete p.genSteps[sid];
+    if (p.genTrailSkill && typeof p.genTrailSkill === 'object') delete p.genTrailSkill[sid];
     saveProfiles();
     sfx.ok();
     go(sectionScreen, sid);
@@ -1072,7 +1068,7 @@ function lesson(sid, idx, opts = {}) {
   } else {
     L = KBEngine.adaptLesson(sid, LESSONS[sid][idx], idx, skillVal);
   }
-  const tierLbl = L._tierLabel || KBEngine.TIER_NAMES[KBEngine.tierOf(skillVal)];
+  const tierLbl = L._levelLabel || ('Уровень ' + KBEngine.levelOf(skillVal));
   const subtitle = mode === 'daily'
     ? `Миссия дня · ${tierLbl}`
     : mode === 'endless'
@@ -1116,13 +1112,22 @@ function lesson(sid, idx, opts = {}) {
       if (mode === 'endless' || mode === 'daily') {
         p.stats.endless = (p.stats.endless || 0) + 1;
       } else if (mode === 'autogen') {
+        p.genSteps = (p.genSteps && typeof p.genSteps === 'object') ? p.genSteps : {};
+        p.genSteps[sid] = (p.genSteps[sid] && typeof p.genSteps[sid] === 'object') ? p.genSteps[sid] : {};
+        if (!p.genSteps[sid][idx]) {
+          p.genSteps[sid][idx] = {
+            skill: L._skill != null ? L._skill : diff,
+            seed: L._seed || ((p.genSeed[sid] || 1) * 9973 + (idx + 1) * 7919),
+            type: L.type
+          };
+        }
         p.genProgress[sid + idx] = Math.max(starsOf(sid, idx, 'autogen', p), st);
       } else {
         p.progress[sid + idx] = Math.max(starsOf(sid, idx, 'hybrid', p), st);
       }
       p.stats.lessons = (p.stats.lessons || 0) + 1;
       const upd = KBEngine.recordAttempt(p, { sid, type: L.type, diff, mistakes, hints, durationSec, stars: st, mode });
-      const leveledUp = KBEngine.tierOf(upd.nextSkill) > KBEngine.tierOf(upd.prevSkill);
+      const leveledUp = upd.nextLevel > upd.prevLevel;
       if (window.KBModules && typeof KBModules.onLessonDone === 'function') {
         KBModules.onLessonDone(p, { sid, type: L.type, stars: st, mode, dailyStep: opts.dailyStep });
       }
@@ -1180,7 +1185,10 @@ function result(el, s, sid, idx, st, meta = {}) {
   } else {
     $('#again', ov).onclick = () => go(lesson, sid, idx, { mode, customList });
     if (last) $('#sec', ov).onclick = () => go(sectionScreen, sid);
-    else $('#nx', ov).onclick = () => go(lesson, sid, idx + 1, { mode, customList });
+    else $('#nx', ov).onclick = () => {
+      const nextList = mode === 'autogen' ? KBEngine.generateTrail(sid, curProfile()) : customList;
+      go(lesson, sid, idx + 1, { mode, customList: nextList });
+    };
   }
 }
 
@@ -1409,7 +1417,7 @@ RUN.build = (stage, L, api) => {
     const sylChain = syl.map(sylSpeak).join(' - ');
     let pos = 0; api.dots(L.words.length, k);
     const opts = shuffle([...syl.map((s, i) => ({ s, i })), ...shuffle(L.decoys.filter(d => !syl.includes(d))).slice(0, 2).map(s => ({ s, i: -1 }))]);
-    wrap.innerHTML = `<div class="display">${pic}</div><div class="slots">${syl.map(() => '<div class="slot"></div>').join('')}</div><div class="options" style="${opts.length === 4 ? 'display:grid;grid-template-columns:repeat(2,minmax(106px,1fr));width:min(260px,100%)' : ''}">${opts.map((o, i) => `<button class="opt txt" data-i="${i}">${o.s}</button>`).join('')}</div>`;
+    wrap.innerHTML = `<div class="display">${renderPic(pic)}</div><div class="slots">${syl.map(() => '<div class="slot"></div>').join('')}</div><div class="options" style="${opts.length === 4 ? 'display:grid;grid-template-columns:repeat(2,minmax(106px,1fr));width:min(260px,100%)' : ''}">${opts.map((o, i) => `<button class="opt txt" data-i="${i}">${o.s}</button>`).join('')}</div>`;
     api.say(`Собери слово: ${syl.join('-')}`, { speak: `Собери слово: ${sylChain}. ${word.toLowerCase()}` });
     const slots = wrap.querySelectorAll('.slot');
     wrap.querySelectorAll('.opt').forEach(b => b.onclick = async () => {
@@ -1440,14 +1448,14 @@ RUN.build = (stage, L, api) => {
 RUN.wordpic = (stage, L, api) => {
   const p = curProfile();
   const sylHtml = w => window.KBReading ? KBReading.formatWordHtml(w, p, settings) : w.split(' ').map(x => `<span class="syl-word"><span>${x}</span></span>`).join(' ');
-  const tasks = shuffle(L.items).map(([w, pic, bad]) => ({ prompt: `Прочитай: ${w}`, speak: 'Прочитай слово и найди картинку', small: true, display: sylHtml(w), top: '', options: [{ html: pic, correct: true }, ...bad.map(b => ({ html: b }))], after: w.toLowerCase(), hint: 'Читай по буквам и слогам: ' + w }));
+  const tasks = shuffle(L.items).map(([w, pic, bad]) => ({ prompt: `Прочитай: ${w}`, speak: 'Прочитай слово и найди картинку', small: true, display: sylHtml(w), top: '', options: [{ html: renderPic(pic), correct: true }, ...bad.map(b => ({ html: renderPic(b) }))], after: w.toLowerCase(), hint: 'Читай по буквам и слогам: ' + w }));
   return choiceTasks(stage, api, tasks);
 };
 /* ---- READ: first sound ---- */
 RUN.first = (stage, L, api) => {
   const tasks = shuffle(L.items).map(([w, pic, l, bad]) => ({
     prompt: `С какой буквы начинается слово «${w.toLowerCase()}»?`,
-    display: pic,
+    display: renderPic(pic),
     top: listenBtn('Слово'),
     listen: w.toLowerCase(),
     options: [{ html: l, correct: true }, ...bad.map(b => ({ html: b }))],
@@ -1459,15 +1467,15 @@ RUN.first = (stage, L, api) => {
 /* ---- PUZZLE: pattern / shadow / odd ---- */
 RUN.pattern = (stage, L, api) => {
   const seg = s => [...new Intl.Segmenter('ru', { granularity: 'grapheme' }).segment(s)].map(x => x.segment);
-  const tasks = L.tasks.map(([seq, ans, bad]) => ({ prompt: 'Что будет дальше?', small: true, display: seg(seq).map(e => `<span>${e}</span>`).join('') + '<span class="q">?</span>', options: [{ html: ans, correct: true }, ...bad.map(b => ({ html: b }))] }));
+  const tasks = L.tasks.map(([seq, ans, bad]) => ({ prompt: 'Что будет дальше?', small: true, display: seg(seq).map(e => `<span>${renderPic(e)}</span>`).join('') + '<span class="q">?</span>', options: [{ html: renderPic(ans), correct: true }, ...bad.map(b => ({ html: renderPic(b) }))] }));
   return choiceTasks(stage, api, tasks);
 };
 RUN.shadow = (stage, L, api) => {
-  const tasks = L.tasks.map(([a, bad]) => ({ prompt: 'Чья это тень?', display: `<span class="shadow-img">${a}</span>`, options: [{ html: a, correct: true }, ...bad.map(b => ({ html: b }))] }));
+  const tasks = L.tasks.map(([a, bad]) => ({ prompt: 'Чья это тень?', display: `<span class="shadow-img">${renderPic(a)}</span>`, options: [{ html: renderPic(a), correct: true }, ...bad.map(b => ({ html: renderPic(b) }))] }));
   return choiceTasks(stage, api, tasks);
 };
 RUN.odd = (stage, L, api) => {
-  const tasks = L.tasks.map(([group, odd, why]) => ({ prompt: 'Что здесь лишнее?', display: '', options: [...group.map(g => ({ html: g })), { html: odd, correct: true }], praise: 'Верно!', after: why }));
+  const tasks = L.tasks.map(([group, odd, why]) => ({ prompt: 'Что здесь лишнее?', display: '', options: [...group.map(g => ({ html: renderPic(g) })), { html: renderPic(odd), correct: true }], praise: 'Верно!', after: why }));
   return choiceTasks(stage, api, tasks);
 };
 
@@ -1517,7 +1525,7 @@ RUN.memory = (stage, L, api) => {
     grid.style.maxWidth = maxW + 'px';
   }
   api.dots(L.pairs, 0);
-  cards.forEach((ic, i) => { const c = h(`<button class="mcard" aria-label="карточка"><div class="in"><div class="f"></div><div class="b">${ic}</div></div></button>`); c.onclick = () => flip(c, ic); grid.appendChild(c); });
+  cards.forEach((ic, i) => { const c = h(`<button class="mcard" aria-label="карточка"><div class="in"><div class="f"></div><div class="b">${renderPic(ic)}</div></div></button>`); c.onclick = () => flip(c, ic); grid.appendChild(c); });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(sizeGrid) : null;
   if (ro) ro.observe(stage);
   window.addEventListener('resize', sizeGrid);
@@ -2108,7 +2116,7 @@ RUN.compose = (stage, L, api) => {
   return () => { alive = false; };
 };
 if (window.KBReading && typeof KBReading.registerRunners === 'function') {
-  KBReading.registerRunners(RUN, { h, $, shuffle, rnd, sleep, speak, sfx, RATE, settings, curProfile, saveProfiles, choiceTasks, listenBtn, sylSpeak });
+  KBReading.registerRunners(RUN, { h, $, shuffle, rnd, sleep, speak, sfx, RATE, settings, curProfile, saveProfiles, choiceTasks, listenBtn, sylSpeak, renderPic });
 }
 
 /* ---------- PARENTS ---------- */
@@ -2119,16 +2127,14 @@ function parents() {
   const secs = activeSections();
   const totalLessons = SECTIONS.reduce((sum, s) => sum + LESSONS[s.id].length, 0);
   const per = secs.map(s => `<div><b>${doneCount(s.id, 'autogen', p)}/${TRAIL_LEN}</b>${s.name.split(' ')[0]}</div>`).join('');
-  const ag = KBEngine.AGE_GROUPS[p.ageGroup] || KBEngine.AGE_GROUPS['5-6'];
   const est = KBEngine.estimateAge(p);
   const confText = { none: 'Нет данных', low: 'Предварительно', medium: 'Средняя точность', high: 'Высокая точность' }[est.confidence] || '';
   const profRows = profiles.map(pr => {
-    const pag = KBEngine.AGE_GROUPS[pr.ageGroup] || KBEngine.AGE_GROUPS['5-6'];
     const isAct = pr.id === p.id;
     return `<div class="p-prof-row ${isAct ? 'on' : ''}">
       <button type="button" class="p-prof-main" data-sw="${esc(pr.id)}">
         ${chEl(pr.avatar, 'p-prof-av', pr.outfit)}
-        <span><b>${esc(pr.name)}${isAct ? ' · активен' : ''}</b><small>${pag.label} · ★ ${totalStars(pr)}</small></span>
+        <span><b>${esc(pr.name)}${isAct ? ' · активен' : ''}</b><small>★ ${totalStars(pr)} · ${pr.stats.lessons || 0} зан.</small></span>
       </button>
       <div class="p-prof-acts">
         <button type="button" class="icon-btn sm" data-ed="${esc(pr.id)}" aria-label="Изменить">✎</button>
@@ -2143,14 +2149,13 @@ function parents() {
     return `${n} игр`;
   };
   const skillBars = secs.map(s => {
-    const sc = est.sections[s.id] || { pct: 50, group: p.ageGroup, count: 0 };
+    const sc = est.sections[s.id] || { pct: 35, level: KBEngine.levelOf(KBEngine.DEFAULT_START_SKILL), group: '5-6', count: 0 };
     const gShort = (KBEngine.AGE_GROUPS[sc.group] && KBEngine.AGE_GROUPS[sc.group].short) || sc.group;
     return `<div class="skill-row">
-      <div class="skill-head"><span>${s.name}</span><b>${gShort} лет · ${pluralGames(sc.count)}</b></div>
+      <div class="skill-head"><span>${s.name}</span><b>Ур. ${sc.level} · ~${gShort} лет · ${pluralGames(sc.count)}</b></div>
       <div class="skill-bar"><i style="width:${Math.max(8, sc.pct)}%;background:${s.hex}"></i></div>
     </div>`;
   }).join('');
-  const estDiffGroup = est.ready && est.group !== p.ageGroup;
   const estMainText = est.years != null ? `~${est.years.toFixed(1).replace('.', ',')} года` : '—';
   const estSubText = est.ready
     ? `${KBEngine.AGE_GROUPS[est.group].label} · ${confText} (${est.count} зан.)`
@@ -2169,12 +2174,11 @@ function parents() {
   <div class="p-card">
     <h3>Прогнозируемый возраст · ${esc(p.name)}</h3>
     <div class="age-compare">
-      <div><small>Указан в профиле</small><b>${ag.label}</b></div>
-      <div class="pred ${est.ready ? 'ready' : ''}"><small>По заданиям</small><b>${estMainText}</b><span>${estSubText}</span></div>
+      <div><small>Текущий уровень</small><b>Ур. ${est.avgLevel} из 6</b></div>
+      <div class="pred ${est.ready ? 'ready' : ''}"><small>Прогноз возраста</small><b>${estMainText}</b><span>${estSubText}</span></div>
     </div>
-    ${estDiffGroup ? `<button type="button" class="big-btn" id="applyAge" style="width:100%;margin-top:10px;font-size:15px;padding:11px 14px;--c:var(--ok);--cd:var(--ok-d);--fg:#fff">Обновить возраст до ${KBEngine.AGE_GROUPS[est.group].label}</button>` : ''}
     <div class="skill-bars">${skillBars}</div>
-    <p style="margin:8px 0 0;font-size:12.5px;color:var(--ink2)">Оценка строится локально по точности, числу подсказок, сложности и времени выполнения последних занятий.</p>
+    <p style="margin:8px 0 0;font-size:12.5px;color:var(--ink2)">Сложность «Умной лестницы» подстраивается автоматически после каждого занятия — выбирать возраст вручную больше не нужно.</p>
   </div>
   ${radarCardHtml}
   <div class="p-card"><h3>Прогресс · ${esc(p.name)}</h3><div class="stats">${per}</div><p style="margin-top:10px">Всего звёзд: <b>${totalStars(p)}</b> · занятий: <b>${p.stats.lessons || 0}</b> · тренировок: <b>${p.stats.endless || 0}</b> · минут: <b>${p.stats.minutes || 0}</b></p></div>
@@ -2248,18 +2252,12 @@ function parents() {
       else go(profileEditorScreen, { firstRun: true });
     };
   });
-  if ($('#applyAge', el)) $('#applyAge', el).onclick = () => {
-    applyAgeGroupToProfile(p, est.group, false);
-    saveProfiles();
-    sfx.ok();
-    go(parents);
-  };
 
   const vcard = $('#vcard', el), vlist = $('#vlist', el), vhint = $('#vhint', el);
   const renderVoices = () => {
     vcard.style.display = '';
     const builtIn = (window.KBVoices ? KBVoices.VOICES : []);
-    const activePack = settings.voicePack || 'cast';
+    const activePack = settings.voicePack || 'xenia';
     let html = '';
 
     if (builtIn.length) {
@@ -2397,10 +2395,11 @@ function parents() {
     p.progress = {};
     p.genProgress = {};
     p.genTrailSkill = {};
+    p.genSteps = {};
     p.bankedStars = 0;
     p.genSeed = { motor: 1, neuro: 1, read: 1, puzzle: 1, math: 1, musiclab: 1, world: 1 };
     p.history = [];
-    p.skill = KBEngine.defaultSkill(p.ageGroup);
+    p.skill = KBEngine.defaultSkill();
     p.stats = { minutes: 0, sessions: 1, lessons: 0, endless: 0 };
     delete p.rocket;
     delete p.daily;
@@ -2426,7 +2425,7 @@ ensureProfiles();
 if (window.KBModules && typeof KBModules.init === 'function') {
   KBModules.init({
     go, home, parents, lesson, curProfile, saveProfiles, totalStars, settings, saveSettings,
-    sfx, speak, chEl, CH, IC, esc, h, rnd, shuffle, verFoot, SECTIONS, ALL_SECTIONS,
+    sfx, speak, chEl, renderPic, CH, IC, esc, h, rnd, shuffle, verFoot, SECTIONS, ALL_SECTIONS,
     activeSections, secById, choiceTasks, RATE, sleep, KBEngine, RUN,
     getProfiles: () => profiles,
     replaceProfiles: arr => {
@@ -2445,7 +2444,10 @@ if (window.KBMusic) {
 }
 applyVoiceVolume();
 if (window.KBVoices && settings.voice && settings.voicePack !== 'tts') {
-  KBVoices.warmup(settings.voicePack || 'cast');
+  KBVoices.warmup(settings.voicePack || 'xenia');
+  if ((settings.voicePack || 'xenia') === 'cast') {
+    setTimeout(() => KBVoices.warmup('xenia'), 1500);
+  }
 }
 if (window.AndroidApp && window.AndroidApp.setVoice && settings.voiceName) { try { window.AndroidApp.setVoice(settings.voiceName); } catch (e) {} }
 if (!window.AndroidApp && location.protocol === 'https:') {
