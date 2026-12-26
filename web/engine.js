@@ -20,9 +20,12 @@
   };
   const AGE_ORDER = ['3-4', '5-6', '7-8'];
 
+  const DEFAULT_START_SKILL = 1.05;
+  const levelOf = v => (v < 0.65 ? 1 : v < 1.10 ? 2 : v < 1.55 ? 3 : v < 2.00 ? 4 : v < 2.45 ? 5 : 6);
+  const LEVEL_NAMES = ['Уровень 1', 'Уровень 2', 'Уровень 3', 'Уровень 4', 'Уровень 5', 'Уровень 6'];
   const tierOf = v => (v < 1.05 ? 0 : v < 2.0 ? 1 : 2);
   const TIER_NAMES = ['Лёгкий', 'Средний', 'Сложный'];
-  const SKILL_LABELS = v => ['Лёгкий (3–4)', 'Средний (5–6)', 'Сложный (7–8)'][tierOf(v)];
+  const SKILL_LABELS = v => 'Уровень ' + levelOf(v);
   const groupOfSkill = v => AGE_ORDER[tierOf(v)];
 
   /* ---------- говорящая детская клавиатура (33 русские буквы) ---------- */
@@ -124,18 +127,17 @@
 
   /* ---------- запись попытки и динамическое обновление навыка ---------- */
   function defaultSkill(ageGroup) {
-    const base = (AGE_GROUPS[ageGroup] || AGE_GROUPS['5-6']).baseSkill;
+    const base = (ageGroup && AGE_GROUPS[ageGroup]) ? AGE_GROUPS[ageGroup].baseSkill : DEFAULT_START_SKILL;
     return { motor: base, neuro: base, read: base, puzzle: base, math: base, musiclab: base, world: base };
   }
   function getSkill(profile, sid) {
-    const base = (AGE_GROUPS[profile && profile.ageGroup] || AGE_GROUPS['5-6']).baseSkill;
-    if (!profile || !profile.skill) return base;
+    if (!profile || !profile.skill) return DEFAULT_START_SKILL;
     const v = Number(profile.skill[sid]);
-    return Number.isFinite(v) ? clamp(v, 0.2, 3.0) : base;
+    return Number.isFinite(v) ? clamp(v, 0.2, 3.0) : DEFAULT_START_SKILL;
   }
   function recordAttempt(profile, entry) {
-    if (!profile) return { prevSkill: 1.5, nextSkill: 1.5, perf: 0.7 };
-    profile.skill = Object.assign(defaultSkill(profile.ageGroup), profile.skill || {});
+    if (!profile) return { prevSkill: DEFAULT_START_SKILL, nextSkill: DEFAULT_START_SKILL, perf: 0.7, prevLevel: levelOf(DEFAULT_START_SKILL), nextLevel: levelOf(DEFAULT_START_SKILL) };
+    profile.skill = Object.assign(defaultSkill(), profile.skill || {});
     profile.history = Array.isArray(profile.history) ? profile.history : [];
 
     const sid = entry.sid;
@@ -151,11 +153,24 @@
       : (durationSec > expSec * 2.2 ? -0.08 : 0);
     const perf = clamp(acc + speedAdj, 0.1, 1.0);
 
+    const secHist = profile.history.filter(e => e.sid === sid);
+    const isCalib = secHist.length < 3;
+    const prevEntry = secHist[secHist.length - 1];
+    const streak3 = stars === 3 && mistakes === 0 && prevEntry && prevEntry.stars === 3 && prevEntry.mistakes === 0;
+
     const prevSkill = getSkill(profile, sid);
     const expected = clamp(0.55 + (prevSkill - diff) * 0.28, 0.15, 0.95);
-    let delta = clamp((perf - expected) * 0.45, -0.25, 0.30);
-    if (diff >= prevSkill && stars === 3 && mistakes === 0) delta = Math.max(delta, 0.22);
-    if (stars === 1 && mistakes >= 5) delta = Math.min(delta, -0.20);
+    let delta;
+    if (isCalib) {
+      delta = clamp((perf - expected) * 0.65, -0.50, 0.55);
+      if (stars === 3 && mistakes === 0) delta = Math.max(delta, 0.50);
+      else if (stars === 3) delta = Math.max(delta, 0.34);
+      if (stars === 1) delta = Math.min(delta, -0.45);
+    } else {
+      delta = clamp((perf - expected) * 0.48, -0.28, 0.34);
+      if (stars === 3 && mistakes === 0) delta = Math.max(delta, streak3 ? 0.32 : 0.22);
+      if (stars === 1 && mistakes >= 4) delta = Math.min(delta, -0.26);
+    }
 
     const nextSkill = +clamp(prevSkill + delta, 0.2, 3.0).toFixed(2);
     profile.skill[sid] = nextSkill;
@@ -174,7 +189,7 @@
     });
     if (profile.history.length > 60) profile.history = profile.history.slice(-60);
 
-    return { prevSkill, nextSkill, perf };
+    return { prevSkill, nextSkill, perf, prevLevel: levelOf(prevSkill), nextLevel: levelOf(nextSkill) };
   }
 
   /* ---------- прогноз возраста ребёнка по статистике ---------- */
@@ -187,6 +202,7 @@
       const cnt = hist.filter(e => e.sid === sid).length;
       sections[sid] = {
         skill: +sk.toFixed(2),
+        level: levelOf(sk),
         pct: Math.round(((sk - 0.2) / 2.8) * 100),
         tier: tierOf(sk),
         label: SKILL_LABELS(sk),
@@ -194,6 +210,7 @@
         count: cnt
       };
     });
+    const avgLevel = Math.round(sids.slice(0, 5).reduce((s, id) => s + levelOf(getSkill(profile, id)), 0) / 5);
 
     if (!hist.length) {
       return {
@@ -202,7 +219,8 @@
         needed: 3,
         confidence: 'none',
         years: null,
-        group: (profile && profile.ageGroup) || '5-6',
+        avgLevel,
+        group: (profile && AGE_GROUPS[profile.ageGroup] ? profile.ageGroup : '5-6'),
         label: 'Пока нет данных',
         sections
       };
@@ -224,7 +242,7 @@
     const ready = count >= 3;
     const label = `~${years.toFixed(1).replace('.', ',')} года (${AGE_GROUPS[group].label})`;
 
-    return { ready, count, needed: Math.max(0, 3 - count), confidence, years, group, label, sections };
+    return { ready, count, needed: Math.max(0, 3 - count), confidence, years, avgLevel, group, label, sections };
   }
 
   /* ---------- адаптация существующего занятия под текущий уровень ---------- */
@@ -525,13 +543,15 @@
     [['📚', '✏️', '📐'], '🍦', 'Это школьные вещи, а мороженое — лакомство.']
   ];
 
-  /* ---------- процедурный генератор одного занятия ---------- */
+  /* ---------- процедурный генератор одного занятия (6 уровней «Умная лестница») ---------- */
   function generateLesson(sid, skillVal, seed, opts) {
     const rng = mulberry32(seed);
-    const sk = clamp(Number(skillVal) || 1.5, 0.2, 3.0);
+    const sk = clamp(Number(skillVal) || DEFAULT_START_SKILL, 0.2, 3.0);
+    const lvl = levelOf(sk);
+    const li = lvl - 1; // 0..5
     const tier = tierOf(sk);
     const age = AGE_ORDER[tier];
-    const base = { _diff: +sk.toFixed(2), _skill: +sk.toFixed(2), _tier: tier, _tierLabel: TIER_NAMES[tier], _generated: true, age };
+    const base = { _diff: +sk.toFixed(2), _skill: +sk.toFixed(2), _tier: tier, _level: lvl, _levelLabel: 'Уровень ' + lvl, _tierLabel: 'Уровень ' + lvl, _seed: seed, _generated: true, age };
     const preferredType = opts && opts.type;
     const stepIdx = (opts && Number.isInteger(opts.stepIdx)) ? opts.stepIdx : null;
 
@@ -539,39 +559,48 @@
     const chooseType = list => (preferredType && list.includes(preferredType)) ? preferredType : pick(list);
 
     if (sid === 'motor') {
-      const bank = TRACE_BANK[tier];
-      const count = [2, 3, 4][tier];
+      const bankIdx = li < 2 ? 0 : li < 4 ? 1 : 2;
+      const bank = TRACE_BANK[bankIdx];
+      const count = [2, 2, 3, 3, 4, 4][li];
       const paths = seededShuffle(bank, rng).slice(0, count);
-      const titlesByTier = [
+      const titlesByBand = [
         ['Прямые дорожки', 'Весёлые волны', 'Первые кружочки', 'Тропинка малыша'],
         ['Тропинка ловкости', 'Фигуры и углы', 'Речка и облачко', 'Заборчик'],
         ['Секретный узор', 'Уроки каллиграфии', 'Спираль и восьмёрка', 'Звезда и молния']
       ];
-      const tPool = titlesByTier[tier];
+      const tPool = titlesByBand[bankIdx];
       const title = stepIdx != null ? tPool[stepIdx % tPool.length] : pick(tPool);
       return Object.assign(base, {
         t: title,
-        s: `${count} ${ruPlural(count, 'дорожка', 'дорожки', 'дорожек')} · ${TIER_NAMES[tier].toLowerCase()}`,
+        s: `${count} ${ruPlural(count, 'дорожка', 'дорожки', 'дорожек')} · Ур. ${lvl}`,
         type: 'trace',
         paths,
-        tolScale: [1.32, 1.0, 0.80][tier],
+        tolScale: [1.38, 1.24, 1.08, 0.96, 0.86, 0.78][li],
         hint: 'Поставь пальчик на зелёный кружок и веди по дорожке!'
       });
     }
 
     if (sid === 'neuro') {
-      const type = chooseType(tier === 0 ? ['memory', 'whack', 'bihand'] : ['memory', 'simon', 'whack', 'bihand', 'mirror']);
+      const nPools = [
+        ['memory', 'whack'],
+        ['memory', 'whack', 'bihand'],
+        ['memory', 'simon', 'whack', 'bihand', 'mirror'],
+        ['memory', 'simon', 'whack', 'bihand', 'mirror'],
+        ['memory', 'simon', 'whack', 'bihand', 'mirror'],
+        ['memory', 'simon', 'whack', 'bihand', 'mirror']
+      ];
+      const type = chooseType(nPools[li]);
       if (type === 'memory') {
         const set = pick(MEM_SETS);
-        const pairs = [3, 4, 6][tier];
+        const pairs = [2, 3, 4, 4, 5, 6][li];
         return Object.assign(base, {
           t: 'Найди пару', s: `Память · ${pairs} ${ruPlural(pairs, 'пара', 'пары', 'пар')}`, type: 'memory',
-          pairs, set, peekMs: [3400, 2200, 1500][tier],
+          pairs, set, peekMs: [3600, 3100, 2500, 2100, 1750, 1450][li],
           hint: 'Запомни картинки и открой все одинаковые пары!'
         });
       }
       if (type === 'simon') {
-        const max = [3, 4, 6][tier];
+        const max = [3, 3, 4, 5, 6, 6][li];
         return Object.assign(base, {
           t: 'Огоньки', s: `До ${max} огоньков`, type: 'simon', max,
           hint: 'Смотри, какие огоньки зажгутся, и повтори порядок!'
@@ -579,8 +608,8 @@
       }
       if (type === 'whack') {
         const ws = pick(WHACK_SETS);
-        const goal = [6, 9, 13][tier];
-        const speed = [1900, 1400, 1050][tier];
+        const goal = [5, 6, 8, 10, 12, 14][li];
+        const speed = [2050, 1800, 1550, 1350, 1180, 1020][li];
         return Object.assign(base, {
           t: `Лови ${ws.label}`, s: `Цель: ${goal}`, type: 'whack',
           target: ws.target, other: ws.other, label: ws.label, goal, speed,
@@ -588,16 +617,16 @@
         });
       }
       if (type === 'bihand') {
-        const rounds = [5, 8, 10][tier];
+        const rounds = [4, 5, 6, 8, 9, 10][li];
         return Object.assign(base, {
           t: 'Две ладошки', s: `${rounds} ${ruPlural(rounds, 'раунд', 'раунда', 'раундов')}`, type: 'bihand',
-          rounds, syncMs: [1800, 1250, 850][tier],
+          rounds, syncMs: [2000, 1750, 1450, 1200, 1000, 850][li],
           hint: 'Нажми на оба кружка одновременно — двумя руками!'
         });
       }
-      const rows = [4, 4, 5][tier];
-      const half = [3, 3, 4][tier];
-      const rounds = [2, 3, 4][tier];
+      const rows = li >= 4 ? 5 : 4;
+      const half = li >= 4 ? 4 : 3;
+      const rounds = [2, 2, 2, 3, 3, 4][li];
       return Object.assign(base, {
         t: 'Зеркало', s: `${rounds} ${ruPlural(rounds, 'отражение', 'отражения', 'отражений')} · ${rows}×${half * 2}`, type: 'mirror',
         rows, half, rounds,
@@ -606,10 +635,15 @@
     }
 
     if (sid === 'read') {
-      const types = tier === 0 ? ['letters', 'first', 'fusion', 'clapsyll']
-        : tier === 1 ? ['fusion', 'syll', 'clapsyll', 'missing', 'build', 'wordpic', 'lookalike', 'truefalse']
-          : ['lookalike', 'truefalse', 'fillphrase', 'missing', 'build', 'wordpic', 'clapsyll'];
-      const type = preferredType === 'letters' ? 'letters' : chooseType(types);
+      const rPools = [
+        ['letters', 'first'],
+        ['letters', 'first', 'fusion', 'clapsyll'],
+        ['fusion', 'syll', 'clapsyll', 'missing', 'wordpic'],
+        ['syll', 'missing', 'build', 'wordpic', 'lookalike'],
+        ['lookalike', 'truefalse', 'missing', 'build', 'wordpic'],
+        ['lookalike', 'truefalse', 'fillphrase', 'missing', 'build']
+      ];
+      const type = preferredType === 'letters' ? 'letters' : chooseType(rPools[li]);
       const lStats = (opts && opts.profile && opts.profile.letterStats) || {};
       const letterPriority = ch => {
         const s = lStats[ch];
@@ -620,8 +654,8 @@
       };
 
       if (type === 'lookalike') {
-        const count = tier === 2 ? 6 : 5;
-        const badCnt = tier === 2 ? 3 : 2;
+        const count = [4, 4, 5, 5, 6, 6][li];
+        const badCnt = li >= 4 ? 3 : 2;
         const items = seededShuffle(READ_LOOKALIKE, rng).slice(0, count).map(it => ({
           word: it.word, pic: it.pic, bad: seededShuffle(it.bad, rng).slice(0, badCnt)
         }));
@@ -631,7 +665,7 @@
         });
       }
       if (type === 'truefalse') {
-        const count = tier === 2 ? 6 : 4;
+        const count = [4, 4, 4, 4, 5, 6][li];
         const half = Math.floor(count / 2);
         const trues = seededShuffle(READ_TRUEFALSE.filter(x => x.isTrue), rng).slice(0, half);
         const falses = seededShuffle(READ_TRUEFALSE.filter(x => !x.isTrue), rng).slice(0, count - half);
@@ -642,8 +676,8 @@
         });
       }
       if (type === 'fillphrase') {
-        const count = tier === 2 ? 5 : 4;
-        const badCnt = tier === 2 ? 3 : 2;
+        const count = [4, 4, 4, 4, 5, 5][li];
+        const badCnt = li >= 4 ? 3 : 2;
         const items = seededShuffle(READ_FILLPHRASE, rng).slice(0, count).map(it => ({
           before: it.before, ans: it.ans, after: it.after, pic: it.pic,
           bad: seededShuffle(it.bad, rng).slice(0, badCnt)
@@ -655,9 +689,8 @@
       }
 
       if (type === 'letters') {
-        const maxStage = tier === 0 ? 3 : tier === 1 ? 5 : READ_LETTERS.length;
+        const maxStage = [2, 3, 4, 5, 6, READ_LETTERS.length][li];
         const allowed = READ_LETTERS.slice(0, maxStage);
-        // Prefer stage containing weak or unseen letters
         const scored = allowed.map((g, idx) => ({
           g, idx,
           score: Math.min(...g.intro.map(letterPriority))
@@ -667,14 +700,15 @@
         const biasedIntro = grp.intro.slice().sort((a, b) => letterPriority(a) - letterPriority(b));
         return Object.assign(base, {
           t: 'Угадай букву', s: biasedIntro.slice(0, 3).join(', '), type: 'letters',
-          intro: biasedIntro.slice(0, tier === 0 ? 3 : 4), pool: grp.pool, extra: grp.extra,
-          optCount: 3, taskCount: [4, 5, 6][tier],
+          intro: biasedIntro.slice(0, li <= 1 ? 3 : 4), pool: grp.pool, extra: grp.extra,
+          optCount: li >= 4 ? 4 : 3, taskCount: [4, 4, 5, 5, 6, 6][li],
           hint: 'Послушай и найди нужную букву!'
         });
       }
       if (type === 'fusion') {
-        const src = READ_FUSION[tier] || READ_FUSION[1];
-        const count = [4, 5, 6][tier];
+        const fBand = li <= 1 ? 0 : li <= 3 ? 1 : 2;
+        const src = READ_FUSION[fBand] || READ_FUSION[1];
+        const count = [4, 4, 5, 5, 6, 6][li];
         const pairs = seededShuffle(src, rng).slice(0, count);
         return Object.assign(base, {
           t: 'Поезд слияния', s: `${count} ${ruPlural(count, 'слог', 'слога', 'слогов')} · соедини буквы`, type: 'fusion',
@@ -683,8 +717,8 @@
         });
       }
       if (type === 'missing') {
-        const isSpell = tier === 2;
-        const count = isSpell ? 4 : 5;
+        const isSpell = li >= 4;
+        const count = isSpell ? 4 : (li <= 2 ? 4 : 5);
         const items = seededShuffle(isSpell ? READ_MISSING_SPELL : READ_MISSING_GAP, rng).slice(0, count);
         return Object.assign(base, {
           t: isSpell ? 'Слово по буквам' : 'Пропавшая буква',
@@ -694,8 +728,8 @@
         });
       }
       if (type === 'clapsyll') {
-        const count = [4, 5, 6][tier];
-        const pool = tier === 0 ? READ_CLAP.filter(x => x.syls.length <= 2) : READ_CLAP;
+        const count = [4, 4, 5, 5, 6, 6][li];
+        const pool = li <= 1 ? READ_CLAP.filter(x => x.syls.length <= 2) : READ_CLAP;
         const items = seededShuffle(pool, rng).slice(0, count);
         return Object.assign(base, {
           t: 'Хлопни слоги', s: `${count} слов · посчитай слоги`, type: 'clapsyll',
@@ -704,17 +738,17 @@
         });
       }
       if (type === 'syll') {
-        const grp = tier === 0 ? pick(READ_SYLLS.slice(0, 3)) : pick(READ_SYLLS);
+        const grp = li <= 1 ? pick(READ_SYLLS.slice(0, 3)) : pick(READ_SYLLS);
         return Object.assign(base, {
           t: 'Читаем слоги', s: grp.intro.slice(0, 3).join(', '), type: 'syll',
           intro: grp.intro, pool: grp.pool,
-          optCount: tier === 2 ? 4 : 3, taskCount: [4, 6, 7][tier],
+          optCount: li >= 4 ? 4 : 3, taskCount: [4, 4, 5, 6, 7, 7][li],
           hint: 'Слушай, как буквы поют вместе, и найди слог!'
         });
       }
       if (type === 'build') {
-        const isHard = tier === 2;
-        const wordCnt = isHard ? 5 : 4;
+        const isHard = li >= 4;
+        const wordCnt = [3, 4, 4, 4, 5, 5][li];
         const decoyCnt = isHard ? 6 : 4;
         const src = seededShuffle(isHard ? READ_BUILD_3 : READ_BUILD_2, rng).slice(0, wordCnt);
         return Object.assign(base, {
@@ -725,8 +759,8 @@
         });
       }
       if (type === 'wordpic') {
-        const isPhrase = tier === 2;
-        const itemCnt = isPhrase ? 6 : 5;
+        const isPhrase = li >= 4;
+        const itemCnt = [4, 4, 5, 5, 6, 6][li];
         const items = seededShuffle(isPhrase ? READ_WORDPIC_2 : READ_WORDPIC_1, rng).slice(0, itemCnt);
         return Object.assign(base, {
           t: isPhrase ? 'Читаем фразы' : 'Слово и картинка',
@@ -735,25 +769,33 @@
           hint: 'Прочитай внимательно и выбери подходящую картинку!'
         });
       }
-      const firstCnt = [4, 5, 6][tier];
+      const firstCnt = [4, 4, 5, 5, 6, 6][li];
       const extraLetters = ['А', 'Б', 'В', 'Г', 'Д', 'К', 'Л', 'М', 'Н', 'О', 'П', 'Р', 'С', 'Т', 'У', 'Ш'];
       const sortedFirst = seededShuffle(READ_FIRST, rng).sort((a, b) => letterPriority(a[2]) - letterPriority(b[2]));
       const items = sortedFirst.slice(0, firstCnt).map(([w, pic, l, bad]) => {
-        if (tier !== 2) return [w, pic, l, bad.slice()];
+        if (li < 4) return [w, pic, l, bad.slice()];
         const avail = extraLetters.filter(ch => ch !== l && !bad.includes(ch));
         const extra = avail.length ? pick(avail) : 'Я';
         return [w, pic, l, [...bad, extra]];
       });
       return Object.assign(base, {
-        t: 'Первый звук', s: tier === 2 ? `${firstCnt} слов · 4 варианта` : `${firstCnt} слов · с какой буквы?`, type: 'first', items,
+        t: 'Первый звук', s: li >= 4 ? `${firstCnt} слов · 4 варианта` : `${firstCnt} слов · с какой буквы?`, type: 'first', items,
         hint: 'Скажи слово медленно. Какой звук первый?'
       });
     }
 
     if (sid === 'puzzle') {
-      const type = chooseType(tier === 0 ? ['jigsaw', 'shadow', 'pattern'] : ['jigsaw', 'pattern', 'shadow', 'odd', 'maze']);
+      const pPools = [
+        ['jigsaw', 'shadow'],
+        ['jigsaw', 'shadow', 'pattern'],
+        ['jigsaw', 'pattern', 'shadow', 'odd'],
+        ['jigsaw', 'pattern', 'shadow', 'odd', 'maze'],
+        ['jigsaw', 'pattern', 'shadow', 'odd', 'maze'],
+        ['jigsaw', 'pattern', 'shadow', 'odd', 'maze']
+      ];
+      const type = chooseType(pPools[li]);
       if (type === 'jigsaw') {
-        const dims = [[2, 2, .42], [2, 3, .24], [3, 4, .10]][tier];
+        const dims = [[2, 2, .45], [2, 2, .36], [2, 3, .26], [2, 3, .18], [3, 3, .14], [3, 4, .09]][li];
         const pieces = dims[0] * dims[1];
         const sc = pick(JIG_SCENES);
         return Object.assign(base, {
@@ -763,34 +805,34 @@
         });
       }
       if (type === 'pattern') {
-        const pCnt = [4, 5, 6][tier];
-        const src = tier === 2 ? PATTERNS_HARD : tier === 0 ? PATTERNS_SIMPLE : [...PATTERNS_SIMPLE, ...PATTERNS_HARD];
+        const pCnt = [4, 4, 5, 5, 6, 6][li];
+        const src = li >= 4 ? PATTERNS_HARD : li <= 1 ? PATTERNS_SIMPLE : [...PATTERNS_SIMPLE, ...PATTERNS_HARD];
         const tasks = seededShuffle(src, rng).slice(0, pCnt);
         return Object.assign(base, {
-          t: tier === 2 ? 'Хитрые узоры' : 'Продолжи узор',
+          t: li >= 4 ? 'Хитрые узоры' : 'Продолжи узор',
           s: `${tasks.length} ${ruPlural(tasks.length, 'загадка', 'загадки', 'загадок')}`, type: 'pattern', tasks,
           hint: 'Найди, как повторяются картинки, и продолжи ряд!'
         });
       }
       if (type === 'shadow') {
-        const sCnt = [4, 5, 6][tier];
-        const decoyCnt = [2, 3, 3][tier];
+        const sCnt = [4, 4, 5, 5, 6, 6][li];
+        const decoyCnt = li <= 1 ? 2 : 3;
         const chosen = seededShuffle(SHADOW_POOL, rng).slice(0, sCnt);
         const tasks = chosen.map(a => [a, seededShuffle(SHADOW_POOL.filter(x => x !== a), rng).slice(0, decoyCnt)]);
         return Object.assign(base, {
-          t: 'Чья тень?', s: tier === 0 ? 'Узнай по силуэту' : `${sCnt} силуэтов · ${decoyCnt + 1} варианта`, type: 'shadow', tasks,
+          t: 'Чья тень?', s: li <= 1 ? 'Узнай по силуэту' : `${sCnt} силуэтов · ${decoyCnt + 1} варианта`, type: 'shadow', tasks,
           hint: 'Сравни очертания силуэта с картинками!'
         });
       }
       if (type === 'odd') {
-        const oCnt = [4, 5, 6][tier];
+        const oCnt = [4, 4, 5, 5, 6, 6][li];
         const tasks = seededShuffle(ODD_BANK, rng).slice(0, oCnt);
         return Object.assign(base, {
           t: 'Что лишнее?', s: `${oCnt} ${ruPlural(oCnt, 'загадка', 'загадки', 'загадок')}`, type: 'odd', tasks,
           hint: 'Три картинки дружат между собой, а одна лишняя!'
         });
       }
-      const n = [4, 5, 7][tier];
+      const n = [4, 4, 4, 5, 6, 7][li];
       return Object.assign(base, {
         t: 'Лабиринт', s: `Поле ${n}×${n}`, type: 'maze', n,
         hint: 'Веди Лисичку пальчиком к Колобку!'
@@ -798,14 +840,19 @@
     }
 
     if (sid === 'musiclab') {
-      const mPool = tier === 0 ? ['soundlen', 'pitchcmp', 'xylorepeat']
-        : tier === 1 ? ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm']
-          : ['xylorepeat', 'pitchcmp', 'rhythm', 'soundlen'];
-      const mType = chooseType(mPool);
+      const mPools = [
+        ['soundlen', 'pitchcmp'],
+        ['soundlen', 'pitchcmp', 'xylorepeat'],
+        ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'],
+        ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'],
+        ['xylorepeat', 'pitchcmp', 'rhythm', 'soundlen'],
+        ['xylorepeat', 'pitchcmp', 'rhythm', 'soundlen']
+      ];
+      const mType = chooseType(mPools[li]);
       if (mType === 'xylorepeat') {
-        const notes = [2, 3, 5][tier];
-        const poolSize = [4, 6, 7][tier];
-        const rounds = [3, 4, 4][tier];
+        const notes = [2, 2, 3, 4, 5, 5][li];
+        const poolSize = [4, 4, 5, 6, 7, 7][li];
+        const rounds = [3, 3, 4, 4, 4, 5][li];
         return Object.assign(base, {
           t: 'Повтори мелодию', s: `${notes} ${ruPlural(notes, 'нота', 'ноты', 'нот')} · ${rounds} ${ruPlural(rounds, 'раунд', 'раунда', 'раундов')}`,
           type: 'xylorepeat', notes, poolSize, rounds, seed,
@@ -813,8 +860,8 @@
         });
       }
       if (mType === 'pitchcmp') {
-        const rounds = [4, 5, 6][tier];
-        const minSemi = [7, 4, 2][tier];
+        const rounds = [4, 4, 5, 5, 6, 6][li];
+        const minSemi = [8, 7, 5, 4, 3, 2][li];
         return Object.assign(base, {
           t: 'Выше или ниже?', s: `${rounds} ${ruPlural(rounds, 'задачка', 'задачки', 'задачек')}`,
           type: 'pitchcmp', rounds, minSemi, seed,
@@ -822,15 +869,15 @@
         });
       }
       if (mType === 'soundlen') {
-        const rounds = [4, 5, 6][tier];
+        const rounds = [4, 4, 5, 5, 6, 6][li];
         return Object.assign(base, {
           t: 'Длинный и короткий', s: `${rounds} ${ruPlural(rounds, 'звук', 'звука', 'звуков')}`,
           type: 'soundlen', rounds, seed,
           hint: 'Послушай звук: он короткий или длинный?'
         });
       }
-      const beats = [3, 4, 6][tier];
-      const rounds = [3, 3, 4][tier];
+      const beats = [3, 3, 4, 4, 5, 6][li];
+      const rounds = [3, 3, 3, 3, 4, 4][li];
       return Object.assign(base, {
         t: 'Повтори ритм', s: `${beats} ${ruPlural(beats, 'удар', 'удара', 'ударов')} · ${rounds} ${ruPlural(rounds, 'раунд', 'раунда', 'раундов')}`,
         type: 'rhythm', beats, rounds, seed,
@@ -839,28 +886,34 @@
     }
 
     if (sid === 'world') {
-      const wPool = tier === 0 ? ['colors', 'shapes', 'edible', 'habitat']
-        : ['colors', 'shapes', 'seasons', 'edible', 'habitat'];
-      const wType = chooseType(wPool);
-      const rounds = [4, 5, 6][tier];
-      const optCount = [3, 3, 4][tier];
+      const wPools = [
+        ['colors', 'shapes', 'edible'],
+        ['colors', 'shapes', 'edible', 'habitat'],
+        ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
+        ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
+        ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
+        ['colors', 'shapes', 'seasons', 'edible', 'habitat']
+      ];
+      const wType = chooseType(wPools[li]);
+      const rounds = [4, 4, 5, 5, 6, 6][li];
+      const optCount = [3, 3, 3, 3, 4, 4][li];
       if (wType === 'colors') {
         return Object.assign(base, {
-          t: tier === 2 ? 'Смешиваем краски' : 'Цвета вокруг',
+          t: li >= 4 ? 'Смешиваем краски' : 'Цвета вокруг',
           s: `${rounds} ${ruPlural(rounds, 'задачка', 'задачки', 'задачек')}`,
-          type: 'colors', rounds, optCount, mix: tier >= 1, seed,
-          hint: tier >= 1 ? 'Подумай, какой цвет получится или какой нужен!' : 'Найди нужный цвет!'
+          type: 'colors', rounds, optCount, mix: li >= 2, seed,
+          hint: li >= 2 ? 'Подумай, какой цвет получится или какой нужен!' : 'Найди нужный цвет!'
         });
       }
       if (wType === 'shapes') {
         return Object.assign(base, {
           t: 'Фигуры', s: `${rounds} ${ruPlural(rounds, 'фигура', 'фигуры', 'фигур')}`,
-          type: 'shapes', rounds, optCount, maxShapes: [4, 6, 8][tier], seed,
+          type: 'shapes', rounds, optCount, maxShapes: [4, 4, 5, 6, 7, 8][li], seed,
           hint: 'Найди правильную геометрическую фигуру!'
         });
       }
       if (wType === 'seasons') {
-        const sRounds = [4, 4, 5][tier];
+        const sRounds = [4, 4, 4, 4, 5, 5][li];
         return Object.assign(base, {
           t: 'Времена года', s: `${sRounds} ${ruPlural(sRounds, 'загадка', 'загадки', 'загадок')}`,
           type: 'seasons', rounds: sRounds, seed,
@@ -869,10 +922,10 @@
       }
       if (wType === 'edible') {
         return Object.assign(base, {
-          t: tier === 2 ? 'Съедобное и нет' : 'Что можно съесть?',
+          t: li >= 4 ? 'Съедобное и нет' : 'Что можно съесть?',
           s: `${rounds} ${ruPlural(rounds, 'задачка', 'задачки', 'задачек')}`,
-          type: 'edible', rounds, optCount, allowNon: tier === 2, seed,
-          hint: tier === 2 ? 'Читай внимательно: просим съедобное или несъедобное!' : 'Выбери то, что можно скушать!'
+          type: 'edible', rounds, optCount, allowNon: li >= 4, seed,
+          hint: li >= 4 ? 'Читай внимательно: просим съедобное или несъедобное!' : 'Выбери то, что можно скушать!'
         });
       }
       return Object.assign(base, {
@@ -882,32 +935,37 @@
       });
     }
 
-    // math (default)
-    const types = tier === 0 ? ['numintro', 'count', 'compare']
-      : tier === 1 ? ['count', 'compare', 'neighbors', 'compose', 'mathops']
-        : ['mathops', 'neighbors', 'compose', 'compare'];
-    const type = chooseType(types);
+    // math (default) — 6 smooth levels
+    const maPools = [
+      ['numintro', 'count'],
+      ['numintro', 'count', 'compare'],
+      ['count', 'compare', 'neighbors', 'compose'],
+      ['count', 'compare', 'neighbors', 'compose', 'mathops'],
+      ['compare', 'neighbors', 'compose', 'mathops'],
+      ['mathops', 'neighbors', 'compose', 'compare']
+    ];
+    const type = chooseType(maPools[li]);
     if (type === 'numintro') {
-      const nums = tier === 0 ? [1, 2, 3, 4, 5] : (rng() < 0.5 ? [1, 2, 3, 4, 5] : [6, 7, 8, 9, 10]);
+      const nums = li === 0 ? [1, 2, 3, 4, 5] : (rng() < 0.5 ? [1, 2, 3, 4, 5] : [6, 7, 8, 9, 10]);
       return Object.assign(base, {
         t: `Цифры ${nums[0]}–${nums[nums.length - 1]}`, s: 'Учим и находим', type: 'numintro', nums,
         hint: 'Познакомься с цифрами, а потом найди каждую!'
       });
     }
     if (type === 'count') {
-      const min = tier === 0 ? 1 : tier === 1 ? 4 : 5;
-      const max = [5, 10, 10][tier];
-      const rounds = [4, 5, 6][tier];
+      const min = [1, 1, 2, 4, 5, 5][li];
+      const max = [5, 5, 8, 10, 10, 10][li];
+      const rounds = [4, 4, 5, 5, 6, 6][li];
       return Object.assign(base, {
         t: `Посчитай до ${max}`, s: `${rounds} ${ruPlural(rounds, 'картинка', 'картинки', 'картинок')}`, type: 'count', min, max, rounds,
         hint: 'Посчитай картинки по порядку и нажми цифру!'
       });
     }
     if (type === 'compare') {
-      const min = tier === 2 ? 6 : 1;
-      const max = [5, 8, 20][tier];
-      const rounds = [4, 5, 6][tier];
-      const numeric = tier === 2;
+      const min = li >= 5 ? 6 : 1;
+      const max = [4, 5, 7, 9, 15, 20][li];
+      const rounds = [4, 4, 5, 5, 6, 6][li];
+      const numeric = li >= 5;
       return Object.assign(base, {
         t: numeric ? 'Сравни числа' : 'Больше или меньше?',
         s: `Числа до ${max}`, type: 'compare', min, max, rounds, numeric,
@@ -915,16 +973,16 @@
       });
     }
     if (type === 'neighbors') {
-      const min = tier === 2 ? 6 : 1;
-      const max = tier === 2 ? 20 : tier === 1 ? 10 : 6;
-      const rounds = [4, 5, 6][tier];
+      const min = li >= 5 ? 6 : 1;
+      const max = [5, 6, 8, 10, 15, 20][li];
+      const rounds = [4, 4, 5, 5, 6, 6][li];
       return Object.assign(base, {
         t: 'Соседи числа', s: min > 1 ? `Ряд ${min}–${max}` : `Ряд до ${max}`, type: 'neighbors', min, max, rounds,
         hint: 'Какая цифра спряталась на месте вопроса?'
       });
     }
     if (type === 'compose') {
-      if (tier === 2) {
+      if (li >= 5) {
         const targets = seededShuffle([11, 12, 14, 15, 16, 18], rng);
         return Object.assign(base, {
           t: 'Состав числа до 20', s: 'В уме до 18', type: 'compose',
@@ -932,100 +990,115 @@
           hint: 'Подумай в уме, сколько не хватает до нужного числа!'
         });
       }
-      const targets = tier === 0 ? [3, 4, 4, 5] : [4, 5, 6, 7, 8];
+      const targets = li <= 1 ? [3, 4, 4, 5] : li === 2 ? [4, 5, 6, 7, 8] : li === 3 ? [5, 6, 7, 8, 9, 10] : [8, 9, 10, 11, 12];
       return Object.assign(base, {
         t: 'Состав числа', s: `До ${Math.max(...targets)}`, type: 'compose',
-        targets: seededShuffle(targets, rng), noFrame: false,
-        hint: 'Посчитай, сколько пустых клеточек нужно заполнить!'
+        targets: seededShuffle(targets, rng), noFrame: li === 4,
+        hint: li === 4 ? 'Подумай в уме, сколько не хватает до нужного числа!' : 'Посчитай, сколько пустых клеточек нужно заполнить!'
       });
     }
-    const op = tier === 0 ? '+' : pick(['+', '-', 'mix']);
-    const minVal = tier === 2 ? 11 : tier === 1 ? 3 : 2;
-    const maxVal = [5, 10, 20][tier];
-    const rounds = [4, 5, 6][tier];
+    const op = li <= 1 ? '+' : pick(['+', '-', 'mix']);
+    const minVal = li >= 5 ? 11 : li === 4 ? 5 : li >= 2 ? 3 : 2;
+    const maxVal = [5, 5, 8, 10, 15, 20][li];
+    const rounds = [4, 4, 5, 5, 6, 6][li];
     return Object.assign(base, {
       t: op === '+' ? `Сложение до ${maxVal}` : op === '-' ? `Вычитание до ${maxVal}` : `Задачки до ${maxVal}`,
-      s: tier === 2 ? `Примеры ${minVal}–${maxVal}` : `${rounds} ${ruPlural(rounds, 'пример', 'примера', 'примеров')}`,
+      s: li >= 5 ? `Примеры ${minVal}–${maxVal}` : `${rounds} ${ruPlural(rounds, 'пример', 'примера', 'примеров')}`,
       type: 'mathops', op, minSum: minVal, maxSum: maxVal, minNum: minVal, maxNum: maxVal, rounds,
       hint: op === '-' ? 'Посчитай, сколько осталось!' : 'Внимательно смотри на знак: плюс или минус!'
     });
   }
 
-  /* ---------- генерация полной авто-тропинки из 8 уровней (Вариант Б) ---------- */
-  const TIER_TYPE_POOLS = {
+  /* ---------- живая авто-тропинка из 8 шагов («Умная лестница», Вариант Б) ---------- */
+  const LEVEL_TYPE_POOLS = {
     motor: {
-      0: ['trace'],
-      1: ['trace'],
-      2: ['trace']
+      1: ['trace'], 2: ['trace'], 3: ['trace'], 4: ['trace'], 5: ['trace'], 6: ['trace']
     },
     neuro: {
-      0: ['memory', 'whack', 'bihand'],
-      1: ['memory', 'simon', 'whack', 'bihand', 'mirror'],
-      2: ['memory', 'simon', 'whack', 'bihand', 'mirror']
+      1: ['memory', 'whack'],
+      2: ['memory', 'whack', 'bihand'],
+      3: ['memory', 'simon', 'whack', 'bihand', 'mirror'],
+      4: ['memory', 'simon', 'whack', 'bihand', 'mirror'],
+      5: ['memory', 'simon', 'whack', 'bihand', 'mirror'],
+      6: ['memory', 'simon', 'whack', 'bihand', 'mirror']
     },
     read: {
-      0: ['letters', 'first', 'fusion', 'clapsyll'],
-      1: ['fusion', 'syll', 'clapsyll', 'missing', 'build', 'wordpic', 'lookalike', 'truefalse'],
-      2: ['lookalike', 'truefalse', 'fillphrase', 'missing', 'build', 'wordpic', 'clapsyll']
+      1: ['letters', 'first'],
+      2: ['letters', 'first', 'fusion', 'clapsyll'],
+      3: ['fusion', 'syll', 'clapsyll', 'missing', 'wordpic'],
+      4: ['syll', 'missing', 'build', 'wordpic', 'lookalike'],
+      5: ['lookalike', 'truefalse', 'missing', 'build', 'wordpic'],
+      6: ['lookalike', 'truefalse', 'fillphrase', 'missing', 'build']
     },
     puzzle: {
-      0: ['jigsaw', 'shadow', 'pattern'],
-      1: ['jigsaw', 'pattern', 'shadow', 'odd', 'maze'],
-      2: ['jigsaw', 'pattern', 'shadow', 'odd', 'maze']
+      1: ['jigsaw', 'shadow'],
+      2: ['jigsaw', 'shadow', 'pattern'],
+      3: ['jigsaw', 'pattern', 'shadow', 'odd'],
+      4: ['jigsaw', 'pattern', 'shadow', 'odd', 'maze'],
+      5: ['jigsaw', 'pattern', 'shadow', 'odd', 'maze'],
+      6: ['jigsaw', 'pattern', 'shadow', 'odd', 'maze']
     },
     math: {
-      0: ['numintro', 'count', 'compare'],
-      1: ['count', 'compare', 'neighbors', 'compose', 'mathops'],
-      2: ['mathops', 'neighbors', 'compose', 'compare']
+      1: ['numintro', 'count'],
+      2: ['numintro', 'count', 'compare'],
+      3: ['count', 'compare', 'neighbors', 'compose'],
+      4: ['count', 'compare', 'neighbors', 'compose', 'mathops'],
+      5: ['compare', 'neighbors', 'compose', 'mathops'],
+      6: ['mathops', 'neighbors', 'compose', 'compare']
     },
     musiclab: {
-      0: ['soundlen', 'pitchcmp', 'xylorepeat'],
-      1: ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'],
-      2: ['xylorepeat', 'pitchcmp', 'rhythm', 'soundlen']
+      1: ['soundlen', 'pitchcmp'],
+      2: ['soundlen', 'pitchcmp', 'xylorepeat'],
+      3: ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'],
+      4: ['xylorepeat', 'pitchcmp', 'soundlen', 'rhythm'],
+      5: ['xylorepeat', 'pitchcmp', 'rhythm', 'soundlen'],
+      6: ['xylorepeat', 'pitchcmp', 'rhythm', 'soundlen']
     },
     world: {
-      0: ['colors', 'shapes', 'edible', 'habitat'],
-      1: ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
-      2: ['colors', 'shapes', 'seasons', 'edible', 'habitat']
+      1: ['colors', 'shapes', 'edible'],
+      2: ['colors', 'shapes', 'edible', 'habitat'],
+      3: ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
+      4: ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
+      5: ['colors', 'shapes', 'seasons', 'edible', 'habitat'],
+      6: ['colors', 'shapes', 'seasons', 'edible', 'habitat']
     }
   };
 
   function generateTrail(sid, profile) {
     const baseSeed = ((profile && profile.genSeed && profile.genSeed[sid]) || 1) * 9973 + sid.length * 131 + (sid.charCodeAt(0) * 17);
     const rng = mulberry32(baseSeed);
-    const pinnedRaw = profile && profile.genTrailSkill && profile.genTrailSkill[sid];
-    const pinned = Number.isFinite(Number(pinnedRaw)) ? clamp(Number(pinnedRaw), 0.2, 3.0) : null;
-    const skill = pinned != null ? pinned : getSkill(profile, sid);
-    if (profile && pinned == null) {
-      profile.genTrailSkill = (profile.genTrailSkill && typeof profile.genTrailSkill === 'object') ? profile.genTrailSkill : {};
-      profile.genTrailSkill[sid] = skill;
-    }
+    const liveSkill = getSkill(profile, sid);
+    const savedSteps = (profile && profile.genSteps && profile.genSteps[sid]) || {};
+    const gp = (profile && profile.genProgress) || {};
+    const secPools = LEVEL_TYPE_POOLS[sid] || LEVEL_TYPE_POOLS.math;
     const count = 8;
-    const secPools = TIER_TYPE_POOLS[sid] || TIER_TYPE_POOLS.math;
-    const baseTier = tierOf(skill);
-    const basePool = (secPools[baseTier] || secPools[1]).slice();
 
-    // Build shuffled round-robin sequence so every allowed game type appears cleanly without starvation or back-to-back repeats
-    const typeSeq = [];
-    let cycle = [];
+    let nextIdx = count;
     for (let i = 0; i < count; i++) {
-      if (!cycle.length) {
-        cycle = seededShuffle(basePool, rng);
-        if (basePool.length > 1 && typeSeq.length && cycle[0] === typeSeq[typeSeq.length - 1]) {
-          [cycle[0], cycle[cycle.length - 1]] = [cycle[cycle.length - 1], cycle[0]];
-        }
-      }
-      typeSeq.push(cycle.shift());
+      if (!(gp[sid + i] > 0)) { nextIdx = i; break; }
     }
 
     const out = [];
+    let prevType = null;
     for (let i = 0; i < count; i++) {
-      const t = i / (count - 1);
-      // Narrow intra-trail curve (±0.18) keeps 3-4 (0.65) -> 0.47..0.83, 5-6 (1.50) -> 1.32..1.68, 7-8 (2.35) -> 2.17..2.53
-      const targetDiff = clamp(skill - 0.18 + t * 0.36, 0.3, 2.95);
-      const lessonSeed = baseSeed + (i + 1) * 7919;
-      const L = generateLesson(sid, targetDiff, lessonSeed, { type: typeSeq[i], stepIdx: i, profile });
+      const done = gp[sid + i] > 0;
+      if (done && savedSteps[i]) {
+        const snap = savedSteps[i];
+        const L = generateLesson(sid, snap.skill, snap.seed, { type: snap.type, stepIdx: i, profile });
+        L._idx = i;
+        prevType = L.type;
+        out.push(L);
+        continue;
+      }
+      const offset = Math.max(0, i - nextIdx);
+      const targetDiff = clamp(liveSkill + offset * 0.08, 0.2, 3.0);
+      const pool = (secPools[levelOf(targetDiff)] || secPools[2]).slice();
+      const cand = (pool.length > 1 && prevType) ? pool.filter(t => t !== prevType) : pool;
+      const chosenType = cand[rInt(rng, cand.length)];
+      const lessonSeed = baseSeed + (i + 1) * 7919 + Math.round(targetDiff * 10) * 31;
+      const L = generateLesson(sid, targetDiff, lessonSeed, { type: chosenType, stepIdx: i, profile });
       L._idx = i;
+      prevType = L.type;
       out.push(L);
     }
     return out;
@@ -1034,6 +1107,9 @@
   global.KBEngine = {
     AGE_GROUPS,
     AGE_ORDER,
+    DEFAULT_START_SKILL,
+    LEVEL_NAMES,
+    levelOf,
     KB_ROWS,
     VOWELS,
     SIGNS,

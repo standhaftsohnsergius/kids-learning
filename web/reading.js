@@ -129,7 +129,8 @@
     const mode = (settings && settings.readSyllables) || 'auto';
     if (mode === 'on') return true;
     if (mode === 'off') return false;
-    return !profile || profile.ageGroup !== '7-8';
+    const sk = (global.KBEngine && profile) ? global.KBEngine.getSkill(profile, 'read') : 1.05;
+    return sk < 2.2;
   }
 
   function escHtml(s) {
@@ -221,6 +222,7 @@
   /* ---------- Регистрация игровых раннеров Этапа 1 ---------- */
   function registerRunners(RUN, deps) {
     const { h, shuffle, sleep, speak, sfx, RATE, settings, curProfile, saveProfiles, choiceTasks, listenBtn, sylSpeak } = deps;
+    const renderPic = deps.renderPic || global.renderPic || (s => String(s == null ? '' : s));
 
     /* ---- 1. ПОЕЗД СЛИЯНИЯ (методика Н. С. Жуковой) ---- */
     RUN.fusion = (stage, L, api) => {
@@ -383,7 +385,7 @@
         const opts = shuffle([ans, ...(it.bad || [])]);
         api.dots(items.length, k);
         wrap.innerHTML = `
-          <div class="display">${it.pic}</div>
+          <div class="display">${renderPic(it.pic)}</div>
           <div class="miss-word">${lettersHtml}</div>
           <div class="miss-opts">
             ${opts.map((ch, i) => `<button type="button" class="opt miss-opt ${letterKind(ch)}" data-i="${i}" data-ch="${ch}">${ch}</button>`).join('')}
@@ -433,7 +435,7 @@
         ]);
         api.dots(items.length, k);
         wrap.innerHTML = `
-          <div class="display">${it.pic}</div>
+          <div class="display">${renderPic(it.pic)}</div>
           <div class="miss-word spell">
             ${chars.map(() => '<span class="miss-slot sm"></span>').join('')}
           </div>
@@ -511,7 +513,7 @@
         const count = it.syls.length;
         api.dots(items.length, k);
         wrap.innerHTML = `
-          <div class="display">${it.pic}</div>
+          <div class="display">${renderPic(it.pic)}</div>
           <div class="clap-word" id="cWord">${escHtml(it.word)}</div>
           <button type="button" class="clap-drum" id="cDrum" aria-label="Хлопни">
             <span class="clap-em">👏</span>
@@ -586,7 +588,7 @@
         const opts = shuffle([it.word, ...(it.bad || [])]);
         api.dots(items.length, k);
         wrap.innerHTML = `
-          <div class="display">${it.pic}</div>
+          <div class="display">${renderPic(it.pic)}</div>
           <div class="la-sub">Дочитай каждое слово до конца!</div>
           <div class="la-opts ${opts.length >= 4 ? 'four' : ''}">
             ${opts.map((w, i) => `<button type="button" class="opt la-opt" data-i="${i}" data-w="${escHtml(w)}">${formatWordHtml(w, p, settings)}</button>`).join('')}
@@ -667,7 +669,7 @@
           if (pickedTrue === !!it.isTrue) {
             busy = true;
             b.classList.add('right');
-            const msg = it.isTrue ? `Верно! ${it.pic} Так бывает!` : `Ха-ха, точно! ${it.pic} Это шутка!`;
+            const msg = it.isTrue ? 'Верно! Так бывает!' : 'Ха-ха, точно! Это шутка!';
             await api.good(msg, { speak: it.isTrue ? 'Правильно! Молодец!' : 'Супер! Молодец!' });
             if (!alive) return;
             await sleep(settings.voice ? 360 : 880);
@@ -706,7 +708,7 @@
         const opts = shuffle([it.ans, ...(it.bad || [])]);
         api.dots(items.length, k);
         wrap.innerHTML = `
-          <div class="display">${it.pic || '💬'}</div>
+          <div class="display">${renderPic(it.pic || '💬')}</div>
           <div class="fp-card">
             ${it.before ? formatWordHtml(it.before, p, settings) + ' ' : ''}<span class="fp-blank" id="fpBlank">___</span>${it.after ? ' ' + formatWordHtml(it.after, p, settings) : ''}
           </div>
@@ -759,10 +761,11 @@
       id: 'kolobok_hedgie',
       title: 'Колобок и ёжик',
       age: '5–6',
-      cover: '🟡🦔',
+      level: 2,
+      cover: '{kolobok}🦔',
       color: '#FFB703',
       pages: [
-        { pic: '🟡🌲', text: 'КОЛОБОК КАТИЛСЯ ПО ЛЕСУ.' },
+        { pic: '{kolobok}🌲', text: 'КОЛОБОК КАТИЛСЯ ПО ЛЕСУ.' },
         { pic: '🦔🍎', text: 'НА ТРОПИНКЕ СИДЕЛ ЁЖИК. ОН НЁС ЯБЛОКО.' },
         { pic: '😄🤝', text: 'КОЛОБОК ПОМОГ ДРУГУ ДОЙТИ ДО ДОМА.' },
         { pic: '🍵🍪', text: 'ДОМА ОНИ ПИЛИ ТЁПЛЫЙ ЧАЙ С ПИРОГОМ.' }
@@ -776,6 +779,7 @@
       id: 'cat_milk',
       title: 'Кот и молоко',
       age: '5–6',
+      level: 2,
       cover: '🐱🥛',
       color: '#60A5FA',
       pages: [
@@ -793,6 +797,7 @@
       id: 'bunny_carrot',
       title: 'Зайка и морковка',
       age: '5–6',
+      level: 3,
       cover: '🐰🥕',
       color: '#FF6B35',
       pages: [
@@ -811,6 +816,7 @@
       id: 'rocket_flight',
       title: 'Полёт на ракете',
       age: '7–8',
+      level: 4,
       cover: '🚀🌙',
       color: '#7D52FF',
       pages: [
@@ -829,6 +835,7 @@
       id: 'fox_detective',
       title: 'Лисичка-сыщик',
       age: '7–8',
+      level: 5,
       cover: '🦊🔍',
       color: '#F59E0B',
       pages: [
@@ -848,6 +855,7 @@
       id: 'owl_secret',
       title: 'Секрет Совушки',
       age: '7–8',
+      level: 5,
       cover: '🦉📚',
       color: '#10B981',
       pages: [
@@ -872,18 +880,21 @@
 
   function openBookshelf(ctx) {
     const { app, h, $, IC, go, backScreen, verFoot, sfx, curProfile, setHero, starStr } = ctx;
+    const renderPic = ctx.renderPic || global.renderPic || (s => String(s == null ? '' : s));
     const p = curProfile();
     setHero('owl');
     const br = (p && p.booksRead) || {};
     const done = booksDoneCount(p);
+    const readLvl = (global.KBEngine && p) ? global.KBEngine.levelOf(global.KBEngine.getSkill(p, 'read')) : 2;
 
     const cards = BOOKS.map(b => {
       const st = Number(br[b.id]) || 0;
+      const bLvl = b.level || 3;
       return `<button type="button" class="book-card ${st > 0 ? 'done' : ''}" data-b="${b.id}" style="--bc:${b.color}">
         <div class="book-spine" aria-hidden="true"></div>
-        <div class="book-cover">${b.cover}</div>
+        <div class="book-cover">${renderPic(b.cover)}</div>
         <div class="book-meta">
-          <span class="t-age ${b.age === p.ageGroup ? 'match' : ''}">${b.age} лет</span>
+          <span class="t-age ${Math.abs(bLvl - readLvl) <= 1 ? 'match' : ''}">Ур. ${bLvl}</span>
           <b>${escHtml(b.title)}</b>
           <small>${b.pages.length} стр. · 2 вопроса</small>
           <span class="book-stars">${st > 0 ? starStr(st) : 'Новая книга'}</span>
@@ -912,6 +923,7 @@
 
   function openBookReader(book, ctx) {
     const { app, h, $, IC, go, verFoot, speak, sfx, RATE, settings, curProfile, saveProfiles, setHero, starStr } = ctx;
+    const renderPic = ctx.renderPic || global.renderPic || (s => String(s == null ? '' : s));
     const p = curProfile();
     setHero('owl');
     let pageIdx = 0; // 0..pages.length-1 reading, pages.length.. quiz, then done
@@ -946,7 +958,7 @@
       sub.textContent = `Страница ${pageIdx + 1} из ${book.pages.length}`;
       body.innerHTML = `
         <div class="reader-card">
-          <div class="reader-pic">${pg.pic}</div>
+          <div class="reader-pic">${renderPic(pg.pic)}</div>
           <div class="reader-text">${clickableText(pg.text)}</div>
           <div class="reader-hint">Нажми на любое слово, чтобы услышать его!</div>
           <div class="reader-acts">
@@ -979,7 +991,7 @@
       sub.textContent = `Вопрос ${qi + 1} из ${book.quiz.length}`;
       body.innerHTML = `
         <div class="reader-card quiz">
-          <div class="reader-pic">${book.cover}</div>
+          <div class="reader-pic">${renderPic(book.cover)}</div>
           <div class="quiz-q">${escHtml(q.q)}</div>
           <div class="quiz-opts">
             ${q.opts.map((opt, idx) => `<button type="button" class="opt txt quiz-opt" data-i="${idx}">${escHtml(opt)}</button>`).join('')}
@@ -1028,7 +1040,7 @@
         : 'Ты уже получил все звёзды за эту книжку — отличное повторение!';
       body.innerHTML = `
         <div class="reader-card done">
-          <div class="reader-pic">🏆 ${book.cover}</div>
+          <div class="reader-pic">🏆 ${renderPic(book.cover)}</div>
           <h2>Книжка прочитана!</h2>
           <div class="big-stars">${[0, 1, 2].map(i => `<span class="${i < st ? 'on' : ''}">★</span>`).join('')}</div>
           <p>${note}</p>

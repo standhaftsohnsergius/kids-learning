@@ -7,15 +7,9 @@
 (function (global) {
   const VOICES = [
     {
-      id: 'cast',
-      name: 'Голоса героев',
-      desc: '6 персонажей (Колобок, Зайка, Мишутка, Совушка, Лисичка, Ёжик) · офлайн HD',
-      file: 'audio/cast.mp3'
-    },
-    {
       id: 'xenia',
       name: 'Ксения',
-      desc: 'Тёплый женский голос · встроенный офлайн HD',
+      desc: 'Тёплый женский голос · встроенный офлайн HD (33/33 букв)',
       file: 'audio/xenia.mp3'
     },
     {
@@ -23,6 +17,12 @@
       name: 'Евгений',
       desc: 'Добрый мужской голос · встроенный офлайн HD',
       file: 'audio/eugene.mp3'
+    },
+    {
+      id: 'cast',
+      name: 'Голоса героев (бета)',
+      desc: '6 персонажей · в доработке (часть фраз подхватывает Ксения) · офлайн HD',
+      file: 'audio/cast.mp3'
     }
   ];
 
@@ -544,10 +544,15 @@
   }
 
   function speak(text, voiceId, opts) {
-    const vid = VOICE_MAP[voiceId] ? voiceId : 'cast';
+    let vid = VOICE_MAP[voiceId] ? voiceId : 'xenia';
     const hero = opts && opts.hero ? String(opts.hero) : null;
-    const map = getMap(vid);
-    const keys = resolve(text, vid, hero);
+    let map = getMap(vid);
+    let keys = resolve(text, vid, hero);
+    if ((!keys || !map) && vid === 'cast' && VOICE_MAP.xenia) {
+      const fbMap = getMap('xenia');
+      const fbKeys = resolve(text, 'xenia', null);
+      if (fbKeys && fbMap) { vid = 'xenia'; map = fbMap; keys = fbKeys; }
+    }
     if (!keys || !map) return { handled: false, done: Promise.resolve() };
 
     const meta = VOICE_MAP[vid];
