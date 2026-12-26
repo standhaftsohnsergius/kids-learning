@@ -20,8 +20,7 @@
   const MAX_UNDO = 15;
   const MAX_GALLERY = 12;
 
-  const CW = 800, CH_H = 600;
-  const FW = 720, FH = 540;
+  const COL_W = 800, COL_H = 800;
 
   /* ---------- SVG-кэш героев для штампов ---------- */
   const heroImgCache = {};
@@ -62,7 +61,11 @@
   function saveDrawing(canvas, title, profile, store, sfx) {
     if (!canvas || !store) return false;
     const out = document.createElement('canvas');
-    out.width = 560; out.height = 420;
+    const maxSide = 560;
+    const cw = canvas.width || 560, ch = canvas.height || 420;
+    const scale = Math.min(1, maxSide / Math.max(cw, ch));
+    out.width = Math.max(1, Math.round(cw * scale));
+    out.height = Math.max(1, Math.round(ch * scale));
     const oc = out.getContext('2d');
     oc.fillStyle = '#FFFFFF';
     oc.fillRect(0, 0, out.width, out.height);
@@ -198,16 +201,16 @@
       name: 'Колобок',
       emoji: '🟡',
       build() {
-        const sky = pRect(0, 0, CW, 420);
-        const hill = P(); hill.moveTo(0, 395); hill.quadraticCurveTo(220, 345, 440, 392); hill.quadraticCurveTo(640, 430, CW, 378); hill.lineTo(CW, CH_H); hill.lineTo(0, CH_H); hill.closePath();
-        const road = P(); road.moveTo(310, 430); road.quadraticCurveTo(360, 490, 220, CH_H); road.lineTo(590, CH_H); road.quadraticCurveTo(465, 495, 495, 430); road.closePath();
-        const sun = pCircle(680, 105, 62);
-        const cloud = pCloud(180, 120, 1.15);
-        const fl1 = pFlower(130, 480, 18);
-        const fc1 = pCircle(130, 480, 11);
-        const fl2 = pFlower(675, 490, 20);
-        const fc2 = pCircle(675, 490, 12);
-        const body = pCircle(400, 345, 118);
+        const sky = pRect(0, 0, COL_W, 560);
+        const hill = P(); hill.moveTo(0, 530); hill.quadraticCurveTo(220, 470, 440, 525); hill.quadraticCurveTo(640, 575, COL_W, 505); hill.lineTo(COL_W, COL_H); hill.lineTo(0, COL_H); hill.closePath();
+        const road = P(); road.moveTo(300, 570); road.quadraticCurveTo(345, 660, 190, COL_H); road.lineTo(615, COL_H); road.quadraticCurveTo(475, 665, 505, 570); road.closePath();
+        const sun = pCircle(660, 145, 76);
+        const cloud = pCloud(195, 160, 1.35);
+        const fl1 = pFlower(125, 635, 25);
+        const fc1 = pCircle(125, 635, 15);
+        const fl2 = pFlower(675, 645, 27);
+        const fc2 = pCircle(675, 645, 16);
+        const body = pCircle(400, 445, 148);
         const regions = [
           { id: 'sky', path: sky, initFill: '#F0F7FF' },
           { id: 'sun', path: sun, initFill: '#FFFBEB' },
@@ -221,24 +224,21 @@
           { id: 'body', path: body, initFill: '#FFFDE7' }
         ];
         const drawDecor = c => {
-          // лучики солнышка
-          c.save(); c.strokeStyle = '#475569'; c.lineWidth = 4.5; c.lineCap = 'round';
+          c.save(); c.strokeStyle = '#475569'; c.lineWidth = 5; c.lineCap = 'round';
           for (let i = 0; i < 10; i++) {
             const a = i * Math.PI / 5;
             c.beginPath();
-            c.moveTo(680 + Math.cos(a) * 76, 105 + Math.sin(a) * 76);
-            c.lineTo(680 + Math.cos(a) * 96, 105 + Math.sin(a) * 96);
+            c.moveTo(660 + Math.cos(a) * 92, 145 + Math.sin(a) * 92);
+            c.lineTo(660 + Math.cos(a) * 116, 145 + Math.sin(a) * 116);
             c.stroke();
           }
           c.restore();
-          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5));
-          // стебельки
-          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 5; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(130, 505); c.lineTo(130, 560); c.stroke();
-          c.beginPath(); c.moveTo(675, 518); c.lineTo(675, 575); c.stroke();
+          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5.5));
+          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 6; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(125, 672); c.lineTo(125, 748); c.stroke();
+          c.beginPath(); c.moveTo(675, 686); c.lineTo(675, 760); c.stroke();
           c.restore();
-          // лицо Колобка поверх
-          drawCuteFace(c, 400, 345, 1.35, false);
+          drawCuteFace(c, 400, 445, 1.65, false);
         };
         return { regions, drawDecor };
       }
@@ -248,18 +248,18 @@
       name: 'Ракета',
       emoji: '🚀',
       build() {
-        const sky = pRect(0, 0, CW, CH_H);
-        const moon = pCircle(660, 120, 68);
-        const st1 = pStar(150, 125, 40, 18);
-        const st2 = pStar(200, 315, 28, 12);
-        const st3 = pStar(630, 380, 34, 15);
-        const flame = P(); flame.moveTo(352, 415); flame.quadraticCurveTo(400, 565, 448, 415); flame.closePath();
-        const flameIn = P(); flameIn.moveTo(374, 418); flameIn.quadraticCurveTo(400, 505, 426, 418); flameIn.closePath();
-        const wingL = pPoly([[332, 295], [250, 412], [338, 398]]);
-        const wingR = pPoly([[468, 295], [550, 412], [462, 398]]);
-        const body = P(); body.moveTo(330, 415); body.quadraticCurveTo(318, 240, 400, 150); body.quadraticCurveTo(482, 240, 470, 415); body.closePath();
-        const nose = P(); nose.moveTo(354, 212); nose.quadraticCurveTo(400, 130, 446, 212); nose.closePath();
-        const win = pCircle(400, 290, 38);
+        const sky = pRect(0, 0, COL_W, COL_H);
+        const moon = pCircle(650, 155, 86);
+        const st1 = pStar(150, 155, 52, 23);
+        const st2 = pStar(175, 420, 38, 16);
+        const st3 = pStar(645, 515, 46, 20);
+        const flame = P(); flame.moveTo(334, 540); flame.quadraticCurveTo(400, 745, 466, 540); flame.closePath();
+        const flameIn = P(); flameIn.moveTo(364, 544); flameIn.quadraticCurveTo(400, 665, 436, 544); flameIn.closePath();
+        const wingL = pPoly([[304, 390], [198, 536], [306, 520]]);
+        const wingR = pPoly([[496, 390], [602, 536], [494, 520]]);
+        const body = P(); body.moveTo(306, 540); body.quadraticCurveTo(290, 295, 400, 148); body.quadraticCurveTo(510, 295, 494, 540); body.closePath();
+        const nose = P(); nose.moveTo(338.4, 262.9); nose.quadraticCurveTo(361.5, 199.45, 400, 148); nose.quadraticCurveTo(438.5, 199.45, 461.6, 262.9); nose.closePath();
+        const win = pCircle(400, 372, 52);
         const regions = [
           { id: 'sky', path: sky, initFill: '#EFF3FF' },
           { id: 'moon', path: moon, initFill: '#FFFDF0' },
@@ -275,15 +275,13 @@
           { id: 'win', path: win, initFill: '#EBF8FF' }
         ];
         const drawDecor = c => {
-          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5));
-          // кратеры на луне
-          c.save(); c.strokeStyle = '#64748B'; c.lineWidth = 3;
-          c.beginPath(); c.arc(642, 105, 11, 0, 7); c.stroke();
-          c.beginPath(); c.arc(682, 138, 15, 0, 7); c.stroke();
-          c.beginPath(); c.arc(635, 148, 7, 0, 7); c.stroke();
-          // ободок иллюминатора
-          c.strokeStyle = '#2D3748'; c.lineWidth = 4;
-          c.beginPath(); c.arc(400, 290, 48, 0, 7); c.stroke();
+          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5.5));
+          c.save(); c.strokeStyle = '#64748B'; c.lineWidth = 3.5;
+          c.beginPath(); c.arc(625, 136, 14, 0, 7); c.stroke();
+          c.beginPath(); c.arc(678, 178, 19, 0, 7); c.stroke();
+          c.beginPath(); c.arc(618, 192, 9, 0, 7); c.stroke();
+          c.strokeStyle = '#2D3748'; c.lineWidth = 5;
+          c.beginPath(); c.arc(400, 372, 64, 0, 7); c.stroke();
           c.restore();
         };
         return { regions, drawDecor };
@@ -294,17 +292,17 @@
       name: 'Домик',
       emoji: '🏡',
       build() {
-        const sky = pRect(0, 0, CW, 430);
-        const grass = pRect(0, 430, CW, 170);
-        const sun = pCircle(115, 100, 56);
-        const trunk = pRoundRect(635, 325, 42, 150, 8);
-        const crown = pCircle(656, 265, 82);
-        const chimney = pRoundRect(475, 145, 52, 95, 6);
-        const walls = pRoundRect(230, 290, 310, 210, 10);
-        const roof = pPoly([[190, 298], [385, 128], [580, 298]]);
-        const door = pRoundRect(340, 378, 86, 122, 14);
-        const winL = pRoundRect(258, 342, 62, 62, 10);
-        const winR = pRoundRect(450, 342, 62, 62, 10);
+        const sky = pRect(0, 0, COL_W, 565);
+        const grass = pRect(0, 565, COL_W, 235);
+        const sun = pCircle(130, 135, 72);
+        const trunk = pRoundRect(640, 425, 52, 200, 10);
+        const crown = pCircle(666, 355, 102);
+        const chimney = pRoundRect(462, 185, 64, 125, 8);
+        const walls = pRoundRect(160, 380, 390, 270, 12);
+        const roof = pPoly([[110, 392], [355, 165], [600, 392]]);
+        const door = pRoundRect(298, 492, 112, 158, 18);
+        const winL = pRoundRect(195, 442, 82, 82, 12);
+        const winR = pRoundRect(435, 442, 82, 82, 12);
         const regions = [
           { id: 'sky', path: sky, initFill: '#F0F7FF' },
           { id: 'grass', path: grass, initFill: '#F2FCE8' },
@@ -319,20 +317,18 @@
           { id: 'winR', path: winR, initFill: '#EBF8FF' }
         ];
         const drawDecor = c => {
-          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5));
-          // переплёт окон и ручка двери
-          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 4; c.lineCap = 'round';
-          [258, 450].forEach(wx => {
-            c.beginPath(); c.moveTo(wx + 31, 342); c.lineTo(wx + 31, 404); c.stroke();
-            c.beginPath(); c.moveTo(wx, 373); c.lineTo(wx + 62, 373); c.stroke();
+          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5.5));
+          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 4.5; c.lineCap = 'round';
+          [195, 435].forEach(wx => {
+            c.beginPath(); c.moveTo(wx + 41, 442); c.lineTo(wx + 41, 524); c.stroke();
+            c.beginPath(); c.moveTo(wx, 483); c.lineTo(wx + 82, 483); c.stroke();
           });
-          c.fillStyle = '#2D3748'; c.beginPath(); c.arc(410, 442, 6, 0, 7); c.fill();
-          // лучики солнца
+          c.fillStyle = '#2D3748'; c.beginPath(); c.arc(388, 576, 8, 0, 7); c.fill();
           for (let i = 0; i < 8; i++) {
             const a = i * Math.PI / 4;
             c.beginPath();
-            c.moveTo(115 + Math.cos(a) * 68, 100 + Math.sin(a) * 68);
-            c.lineTo(115 + Math.cos(a) * 86, 100 + Math.sin(a) * 86);
+            c.moveTo(130 + Math.cos(a) * 86, 135 + Math.sin(a) * 86);
+            c.lineTo(130 + Math.cos(a) * 110, 135 + Math.sin(a) * 110);
             c.stroke();
           }
           c.restore();
@@ -345,17 +341,17 @@
       name: 'Бабочка',
       emoji: '🦋',
       build() {
-        const bg = pRect(0, 0, CW, CH_H);
-        const wTL = pEllipse(265, 225, 145, 105, -0.32);
-        const wTR = pEllipse(535, 225, 145, 105, 0.32);
-        const wBL = pEllipse(285, 395, 110, 82, 0.35);
-        const wBR = pEllipse(515, 395, 110, 82, -0.35);
-        const s1 = pCircle(235, 205, 38);
-        const s2 = pCircle(565, 205, 38);
-        const s3 = pCircle(275, 400, 28);
-        const s4 = pCircle(525, 400, 28);
-        const body = pEllipse(400, 340, 36, 128, 0);
-        const head = pCircle(400, 185, 44);
+        const bg = pRect(0, 0, COL_W, COL_H);
+        const wTL = pEllipse(230, 310, 175, 130, -0.32);
+        const wTR = pEllipse(570, 310, 175, 130, 0.32);
+        const wBL = pEllipse(255, 520, 135, 102, 0.35);
+        const wBR = pEllipse(545, 520, 135, 102, -0.35);
+        const s1 = pCircle(192, 285, 48);
+        const s2 = pCircle(608, 285, 48);
+        const s3 = pCircle(240, 525, 36);
+        const s4 = pCircle(560, 525, 36);
+        const body = pEllipse(400, 445, 44, 162, 0);
+        const head = pCircle(400, 245, 56);
         const regions = [
           { id: 'bg', path: bg, initFill: '#FAF7FF' },
           { id: 'wTL', path: wTL, initFill: '#FFFFFF' },
@@ -370,26 +366,23 @@
           { id: 'head', path: head, initFill: '#FFF8EC' }
         ];
         const drawDecor = c => {
-          // усики
-          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 5; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(382, 148); c.quadraticCurveTo(355, 95, 325, 105); c.stroke();
-          c.beginPath(); c.moveTo(418, 148); c.quadraticCurveTo(445, 95, 475, 105); c.stroke();
+          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 6; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(376, 198); c.quadraticCurveTo(340, 128, 300, 140); c.stroke();
+          c.beginPath(); c.moveTo(424, 198); c.quadraticCurveTo(460, 128, 500, 140); c.stroke();
           c.fillStyle = '#2D3748';
-          c.beginPath(); c.arc(325, 105, 8, 0, 7); c.fill();
-          c.beginPath(); c.arc(475, 105, 8, 0, 7); c.fill();
+          c.beginPath(); c.arc(300, 140, 11, 0, 7); c.fill();
+          c.beginPath(); c.arc(500, 140, 11, 0, 7); c.fill();
           c.restore();
-          regions.forEach(r => strokePath(c, r.path, r.id === 'bg' ? 2 : 5));
-          // глазки и улыбка
+          regions.forEach(r => strokePath(c, r.path, r.id === 'bg' ? 2 : 5.5));
           c.save();
           c.fillStyle = '#1E293B';
-          c.beginPath(); c.arc(386, 178, 6, 0, 7); c.fill();
-          c.beginPath(); c.arc(414, 178, 6, 0, 7); c.fill();
-          c.strokeStyle = '#2D3748'; c.lineWidth = 3.5; c.lineCap = 'round';
-          c.beginPath(); c.arc(400, 188, 12, Math.PI * 0.2, Math.PI * 0.8); c.stroke();
-          // полоски на туловище
-          c.beginPath(); c.moveTo(372, 295); c.lineTo(428, 295); c.stroke();
-          c.beginPath(); c.moveTo(368, 345); c.lineTo(432, 345); c.stroke();
-          c.beginPath(); c.moveTo(376, 395); c.lineTo(424, 395); c.stroke();
+          c.beginPath(); c.arc(382, 236, 7.5, 0, 7); c.fill();
+          c.beginPath(); c.arc(418, 236, 7.5, 0, 7); c.fill();
+          c.strokeStyle = '#2D3748'; c.lineWidth = 4; c.lineCap = 'round';
+          c.beginPath(); c.arc(400, 248, 16, Math.PI * 0.2, Math.PI * 0.8); c.stroke();
+          c.beginPath(); c.moveTo(366, 385); c.lineTo(434, 385); c.stroke();
+          c.beginPath(); c.moveTo(360, 448); c.lineTo(440, 448); c.stroke();
+          c.beginPath(); c.moveTo(370, 512); c.lineTo(430, 512); c.stroke();
           c.restore();
         };
         return { regions, drawDecor };
@@ -400,19 +393,19 @@
       name: 'Кораблик',
       emoji: '⛵',
       build() {
-        const sky = pRect(0, 0, CW, 420);
+        const sky = pRect(0, 0, COL_W, 560);
         const sea = P();
-        sea.moveTo(0, 420);
-        for (let x = 0; x <= CW; x += 80) sea.quadraticCurveTo(x + 20, 396, x + 40, 420);
-        sea.lineTo(CW, CH_H); sea.lineTo(0, CH_H); sea.closePath();
-        const sun = pCircle(665, 105, 58);
-        const cloud = pCloud(170, 115, 1.05);
-        const hull = P(); hull.moveTo(195, 360); hull.lineTo(605, 360); hull.lineTo(540, 455); hull.lineTo(260, 455); hull.closePath();
-        const sailL = pPoly([[385, 145], [385, 345], [220, 345]]);
-        const sailR = pPoly([[412, 165], [412, 345], [560, 345]]);
-        const flag = pPoly([[400, 102], [472, 122], [400, 142]]);
-        const porth1 = pCircle(335, 405, 22);
-        const porth2 = pCircle(465, 405, 22);
+        sea.moveTo(0, 560);
+        for (let x = 0; x <= COL_W; x += 80) sea.quadraticCurveTo(x + 20, 530, x + 40, 560);
+        sea.lineTo(COL_W, COL_H); sea.lineTo(0, COL_H); sea.closePath();
+        const sun = pCircle(650, 145, 74);
+        const cloud = pCloud(180, 155, 1.25);
+        const hull = P(); hull.moveTo(135, 480); hull.lineTo(665, 480); hull.lineTo(582, 608); hull.lineTo(218, 608); hull.closePath();
+        const sailL = pPoly([[384, 195], [384, 460], [168, 460]]);
+        const sailR = pPoly([[418, 222], [418, 460], [612, 460]]);
+        const flag = pPoly([[400, 138], [496, 164], [400, 190]]);
+        const porth1 = pCircle(318, 540, 29);
+        const porth2 = pCircle(482, 540, 29);
         const regions = [
           { id: 'sky', path: sky, initFill: '#F0F7FF' },
           { id: 'sun', path: sun, initFill: '#FFFBEB' },
@@ -426,11 +419,10 @@
           { id: 'sea', path: sea, initFill: '#EBF8FF' }
         ];
         const drawDecor = c => {
-          // мачта
-          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 8; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(398, 102); c.lineTo(398, 360); c.stroke();
+          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 10; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(398, 138); c.lineTo(398, 480); c.stroke();
           c.restore();
-          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5));
+          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5.5));
         };
         return { regions, drawDecor };
       }
@@ -440,20 +432,20 @@
       name: 'Паровозик',
       emoji: '🚂',
       build() {
-        const sky = pRect(0, 0, CW, 465);
-        const grass = pRect(0, 465, CW, 135);
-        const puff1 = pCircle(565, 160, 28);
-        const puff2 = pCircle(618, 118, 36);
-        const puff3 = pCircle(680, 92, 26);
-        const pipe = pRoundRect(536, 200, 56, 105, 8);
-        const cab = pRoundRect(340, 215, 135, 210, 12);
-        const cabWin = pRoundRect(368, 245, 78, 72, 10);
-        const boiler = pRoundRect(468, 290, 165, 135, 16);
-        const wagon = pRoundRect(110, 295, 195, 130, 14);
-        const w1 = pCircle(165, 442, 42);
-        const w2 = pCircle(262, 442, 42);
-        const w3 = pCircle(408, 442, 48);
-        const w4 = pCircle(558, 442, 48);
+        const sky = pRect(0, 0, COL_W, 600);
+        const grass = pRect(0, 600, COL_W, 200);
+        const puff1 = pCircle(575, 225, 36);
+        const puff2 = pCircle(635, 170, 46);
+        const puff3 = pCircle(710, 135, 34);
+        const pipe = pRoundRect(540, 275, 68, 128, 10);
+        const cab = pRoundRect(316, 290, 162, 260, 14);
+        const cabWin = pRoundRect(350, 326, 94, 88, 12);
+        const boiler = pRoundRect(472, 382, 198, 168, 18);
+        const wagon = pRoundRect(68, 388, 212, 162, 16);
+        const w1 = pCircle(128, 574, 52);
+        const w2 = pCircle(232, 574, 52);
+        const w3 = pCircle(396, 574, 58);
+        const w4 = pCircle(580, 574, 58);
         const regions = [
           { id: 'sky', path: sky, initFill: '#F0F7FF' },
           { id: 'grass', path: grass, initFill: '#F2FCE8' },
@@ -471,17 +463,14 @@
           { id: 'w4', path: w4, initFill: '#F8FAFC' }
         ];
         const drawDecor = c => {
-          // сцепка
-          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 8; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(305, 395); c.lineTo(340, 395); c.stroke();
-          // рельсы
-          c.lineWidth = 5;
-          c.beginPath(); c.moveTo(0, 492); c.lineTo(CW, 492); c.stroke();
+          c.save(); c.strokeStyle = '#2D3748'; c.lineWidth = 10; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(280, 515); c.lineTo(316, 515); c.stroke();
+          c.lineWidth = 6;
+          c.beginPath(); c.moveTo(0, 634); c.lineTo(COL_W, 634); c.stroke();
           c.restore();
-          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5));
-          // центры колёс
-          c.save(); c.fillStyle = '#FFFFFF'; c.strokeStyle = '#2D3748'; c.lineWidth = 4;
-          [[165, 442, 14], [262, 442, 14], [408, 442, 16], [558, 442, 16]].forEach(([x, y, r]) => {
+          regions.forEach(r => strokePath(c, r.path, r.id === 'sky' ? 2 : 5.5));
+          c.save(); c.fillStyle = '#FFFFFF'; c.strokeStyle = '#2D3748'; c.lineWidth = 5;
+          [[128, 574, 18], [232, 574, 18], [396, 574, 20], [580, 574, 20]].forEach(([x, y, r]) => {
             c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
           });
           c.restore();
@@ -500,25 +489,40 @@
       prompt: 'Нарисуй солнышку яркие лучики!',
       defaultColor: '#FFB800',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.46;
         c.fillStyle = '#F0F7FF'; c.fillRect(0, 0, W, H);
-        // мягкое облачко и травка
-        c.fillStyle = '#FFFFFF'; c.strokeStyle = '#CBD5E1'; c.lineWidth = 3;
-        c.fill(pCloud(130, 120, 0.78)); c.stroke(pCloud(130, 120, 0.78));
-        c.fillStyle = '#BBF7D0'; c.beginPath(); c.ellipse(W * 0.5, H + 50, W * 0.72, 140, 0, 0, 7); c.fill();
-        // пунктир-подсказка для лучиков
-        c.save(); c.strokeStyle = 'rgba(245,158,11,0.38)'; c.lineWidth = 6; c.setLineDash([8, 12]); c.lineCap = 'round';
+        c.fillStyle = '#FFFFFF'; c.strokeStyle = '#CBD5E1'; c.lineWidth = Math.max(3, S * 0.006);
+        const cl = pCloud(cx - S * 0.30, cy - S * 0.30, S / 560);
+        c.fill(cl); c.stroke(cl);
+        c.fillStyle = '#86EFAC';
+        c.beginPath(); c.ellipse(cx, H + S * 0.14, W * 0.82, S * 0.24, 0, 0, 7); c.fill();
+        c.save();
+        c.strokeStyle = 'rgba(245,158,11,0.42)'; c.lineWidth = Math.max(5, S * 0.012);
+        c.setLineDash([S * 0.022, S * 0.028]); c.lineCap = 'round';
         for (let i = 0; i < 8; i++) {
           const a = i * Math.PI / 4;
           c.beginPath();
-          c.moveTo(W / 2 + Math.cos(a) * 112, H * 0.44 + Math.sin(a) * 112);
-          c.lineTo(W / 2 + Math.cos(a) * 172, H * 0.44 + Math.sin(a) * 172);
+          c.moveTo(cx + Math.cos(a) * S * 0.21, cy + Math.sin(a) * S * 0.21);
+          c.lineTo(cx + Math.cos(a) * S * 0.42, cy + Math.sin(a) * S * 0.42);
           c.stroke();
         }
         c.restore();
-        // солнышко
-        const sun = pCircle(W / 2, H * 0.44, 92);
-        c.fillStyle = '#FDE047'; c.fill(sun); strokePath(c, sun, 5, '#CA8A04');
-        drawCuteFace(c, W / 2, H * 0.44, 1.05, false);
+        const sun = pCircle(cx, cy, S * 0.17);
+        c.fillStyle = '#FDE047'; c.fill(sun); strokePath(c, sun, Math.max(4, S * 0.01), '#CA8A04');
+        drawCuteFace(c, cx, cy, S / 420, false);
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.46;
+        const targets = [];
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4;
+          targets.push({
+            kind: 'seg',
+            x1: cx + Math.cos(a) * S * 0.21, y1: cy + Math.sin(a) * S * 0.21,
+            x2: cx + Math.cos(a) * S * 0.42, y2: cy + Math.sin(a) * S * 0.42
+          });
+        }
+        return { targets, minNeed: 5, fullNeed: 7, S };
       }
     },
     {
@@ -528,17 +532,33 @@
       prompt: 'Нарисуй тучке капельки дождика!',
       defaultColor: '#2596FF',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, topY = H * 0.22;
         c.fillStyle = '#EFF6FF'; c.fillRect(0, 0, W, H);
-        c.fillStyle = '#86EFAC'; c.beginPath(); c.ellipse(W * 0.5, H + 40, W * 0.75, 130, 0, 0, 7); c.fill();
-        // пунктирные подсказки капелек
-        c.save(); c.strokeStyle = 'rgba(37,150,255,0.28)'; c.lineWidth = 5; c.setLineDash([6, 14]); c.lineCap = 'round';
-        [210, 290, 370, 450, 520].forEach(x => {
-          c.beginPath(); c.moveTo(x, 225); c.lineTo(x - 18, 415); c.stroke();
+        c.fillStyle = '#86EFAC';
+        c.beginPath(); c.ellipse(cx, H + S * 0.12, W * 0.84, S * 0.22, 0, 0, 7); c.fill();
+        c.save();
+        c.strokeStyle = 'rgba(37,150,255,0.34)'; c.lineWidth = Math.max(5, S * 0.011);
+        c.setLineDash([S * 0.022, S * 0.032]); c.lineCap = 'round';
+        [-0.30, -0.15, 0, 0.15, 0.30].forEach(dx => {
+          const x = cx + dx * S;
+          c.beginPath();
+          c.moveTo(x, H * 0.36);
+          c.lineTo(x - S * 0.05, H * 0.83);
+          c.stroke();
         });
         c.restore();
-        const cl = pCloud(W / 2, 135, 2.2);
-        c.fillStyle = '#CBD5E1'; c.fill(cl); strokePath(c, cl, 5, '#475569');
-        drawCuteFace(c, W / 2, 138, 0.9, true);
+        const cl = pCloud(cx, topY, S / 220);
+        c.fillStyle = '#CBD5E1'; c.fill(cl); strokePath(c, cl, Math.max(4, S * 0.01), '#475569');
+        drawCuteFace(c, cx, topY + S * 0.01, S / 440, true);
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2;
+        const targets = [-0.30, -0.15, 0, 0.15, 0.30].map(dx => ({
+          kind: 'seg',
+          x1: cx + dx * S, y1: H * 0.36,
+          x2: cx + dx * S - S * 0.05, y2: H * 0.83
+        }));
+        return { targets, minNeed: 3, fullNeed: 4, S };
       }
     },
     {
@@ -548,32 +568,54 @@
       prompt: 'Нарисуй ёжику иголки на спинке!',
       defaultColor: '#8B5A2B',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, hy = H * 0.65;
         c.fillStyle = '#F7FEE7'; c.fillRect(0, 0, W, H);
-        c.fillStyle = '#86EFAC'; c.fillRect(0, 405, W, H - 405);
-        // подсказки иголок
-        c.save(); c.strokeStyle = 'rgba(139,90,43,0.28)'; c.lineWidth = 6; c.setLineDash([6, 12]); c.lineCap = 'round';
+        c.fillStyle = '#86EFAC'; c.fillRect(0, hy + S * 0.08, W, H);
+        // Длинные пунктирные подсказки иголок вверх в просторное небо
+        c.save();
+        c.strokeStyle = 'rgba(139,90,43,0.34)'; c.lineWidth = Math.max(5, S * 0.012);
+        c.setLineDash([S * 0.020, S * 0.026]); c.lineCap = 'round';
         for (let i = 0; i < 7; i++) {
-          const a = Math.PI * 1.05 + i * 0.24;
+          const a = Math.PI * 1.06 + i * 0.25;
           c.beginPath();
-          c.moveTo(350 + Math.cos(a) * 125, 365 + Math.sin(a) * 95);
-          c.lineTo(350 + Math.cos(a) * 185, 365 + Math.sin(a) * 150);
+          c.moveTo(cx - S * 0.04 + Math.cos(a) * S * 0.26, hy - S * 0.04 + Math.sin(a) * S * 0.20);
+          c.lineTo(cx - S * 0.04 + Math.cos(a) * S * 0.45, hy - S * 0.04 + Math.sin(a) * S * 0.43);
           c.stroke();
         }
         c.restore();
         // лапки
         c.fillStyle = '#A16207';
-        c.beginPath(); c.ellipse(275, 410, 26, 15, 0, 0, 7); c.fill();
-        c.beginPath(); c.ellipse(420, 410, 26, 15, 0, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(cx - S * 0.20, hy + S * 0.09, S * 0.065, S * 0.036, 0, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(cx + S * 0.14, hy + S * 0.09, S * 0.065, S * 0.036, 0, 0, 7); c.fill();
         // спинка
-        const body = P(); body.moveTo(215, 395); body.quadraticCurveTo(220, 240, 385, 250); body.quadraticCurveTo(490, 260, 540, 365); body.lineTo(445, 395); body.closePath();
-        c.fillStyle = '#FDE68A'; c.fill(body); strokePath(c, body, 5, '#78350F');
-        // носик и глазик
+        const body = P();
+        body.moveTo(cx - S * 0.34, hy + S * 0.06);
+        body.quadraticCurveTo(cx - S * 0.33, hy - S * 0.29, cx + S * 0.04, hy - S * 0.27);
+        body.quadraticCurveTo(cx + S * 0.28, hy - S * 0.24, cx + S * 0.40, hy - S * 0.01);
+        body.lineTo(cx + S * 0.20, hy + S * 0.07);
+        body.closePath();
+        c.fillStyle = '#FDE68A'; c.fill(body); strokePath(c, body, Math.max(4, S * 0.01), '#78350F');
+        // носик, глазик, улыбка
         c.fillStyle = '#1E293B';
-        c.beginPath(); c.arc(542, 362, 13, 0, 7); c.fill();
-        c.beginPath(); c.arc(465, 326, 9, 0, 7); c.fill();
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(468, 323, 3.2, 0, 7); c.fill();
-        c.strokeStyle = '#78350F'; c.lineWidth = 4; c.lineCap = 'round';
-        c.beginPath(); c.arc(485, 355, 16, Math.PI * 0.2, Math.PI * 0.8); c.stroke();
+        c.beginPath(); c.arc(cx + S * 0.405, hy - S * 0.015, S * 0.032, 0, 7); c.fill();
+        c.beginPath(); c.arc(cx + S * 0.22, hy - S * 0.095, S * 0.022, 0, 7); c.fill();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.arc(cx + S * 0.228, hy - S * 0.103, S * 0.008, 0, 7); c.fill();
+        c.strokeStyle = '#78350F'; c.lineWidth = Math.max(3.5, S * 0.009); c.lineCap = 'round';
+        c.beginPath(); c.arc(cx + S * 0.26, hy - S * 0.035, S * 0.040, Math.PI * 0.2, Math.PI * 0.8); c.stroke();
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, hy = H * 0.65;
+        const targets = [];
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI * 1.06 + i * 0.25;
+          targets.push({
+            kind: 'seg',
+            x1: cx - S * 0.04 + Math.cos(a) * S * 0.26, y1: hy - S * 0.04 + Math.sin(a) * S * 0.20,
+            x2: cx - S * 0.04 + Math.cos(a) * S * 0.45, y2: hy - S * 0.04 + Math.sin(a) * S * 0.43
+          });
+        }
+        return { targets, minNeed: 4, fullNeed: 6, S };
       }
     },
     {
@@ -583,22 +625,37 @@
       prompt: 'Нарисуй домику окошко и дымок из трубы!',
       defaultColor: '#FF4D5E',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, baseY = H * 0.84;
         c.fillStyle = '#F0F9FF'; c.fillRect(0, 0, W, H);
-        c.fillStyle = '#86EFAC'; c.fillRect(0, 418, W, H - 418);
-        const chim = pRoundRect(442, 145, 48, 86, 6);
-        c.fillStyle = '#F87171'; c.fill(chim); strokePath(c, chim, 5, '#991B1B');
-        const wall = pRoundRect(205, 265, 310, 180, 10);
-        c.fillStyle = '#FEF3C7'; c.fill(wall); strokePath(c, wall, 5, '#92400E');
-        const roof = pPoly([[168, 275], [360, 128], [552, 275]]);
-        c.fillStyle = '#FB7185'; c.fill(roof); strokePath(c, roof, 5, '#9F1239');
-        const door = pRoundRect(248, 336, 72, 109, 12);
-        c.fillStyle = '#D97706'; c.fill(door); strokePath(c, door, 5, '#78350F');
-        // пунктир окошка и дымка
-        c.save(); c.strokeStyle = 'rgba(100,116,139,0.45)'; c.lineWidth = 4.5; c.setLineDash([8, 10]);
-        c.strokeRect(365, 318, 95, 80);
-        c.beginPath(); c.arc(475, 108, 22, 0, 7); c.stroke();
-        c.beginPath(); c.arc(515, 76, 26, 0, 7); c.stroke();
+        c.fillStyle = '#86EFAC'; c.fillRect(0, baseY - S * 0.04, W, H);
+        const wW = S * 0.68, wH = S * 0.38;
+        const wX = cx - wW / 2, wY = baseY - wH;
+        const chim = pRoundRect(cx + S * 0.14, wY - S * 0.31, S * 0.12, S * 0.22, S * 0.015);
+        c.fillStyle = '#F87171'; c.fill(chim); strokePath(c, chim, Math.max(4, S * 0.01), '#991B1B');
+        const wall = pRoundRect(wX, wY, wW, wH, S * 0.022);
+        c.fillStyle = '#FEF3C7'; c.fill(wall); strokePath(c, wall, Math.max(4, S * 0.01), '#92400E');
+        const roof = pPoly([[wX - S * 0.07, wY + S * 0.02], [cx, wY - S * 0.32], [wX + wW + S * 0.07, wY + S * 0.02]]);
+        c.fillStyle = '#FB7185'; c.fill(roof); strokePath(c, roof, Math.max(4, S * 0.01), '#9F1239');
+        const door = pRoundRect(wX + S * 0.07, baseY - S * 0.25, S * 0.16, S * 0.25, S * 0.028);
+        c.fillStyle = '#D97706'; c.fill(door); strokePath(c, door, Math.max(4, S * 0.01), '#78350F');
+        // Крупное окошко и просторные кольца дымка
+        c.save();
+        c.strokeStyle = 'rgba(100,116,139,0.5)'; c.lineWidth = Math.max(4, S * 0.01);
+        c.setLineDash([S * 0.020, S * 0.020]);
+        c.strokeRect(cx + S * 0.03, wY + S * 0.09, S * 0.23, S * 0.20);
+        c.beginPath(); c.arc(cx + S * 0.21, wY - S * 0.40, S * 0.055, 0, 7); c.stroke();
+        c.beginPath(); c.arc(cx + S * 0.29, wY - S * 0.50, S * 0.068, 0, 7); c.stroke();
         c.restore();
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, baseY = H * 0.84;
+        const wH = S * 0.38, wY = baseY - wH;
+        const targets = [
+          { kind: 'rect', x: cx + S * 0.03, y: wY + S * 0.09, w: S * 0.23, h: S * 0.20 },
+          { kind: 'circle', x: cx + S * 0.21, y: wY - S * 0.40, r: S * 0.055 },
+          { kind: 'circle', x: cx + S * 0.29, y: wY - S * 0.50, r: S * 0.068 }
+        ];
+        return { targets, minNeed: 2, fullNeed: 3, S };
       }
     },
     {
@@ -608,25 +665,45 @@
       prompt: 'Нарисуй цветочку красивые лепестки!',
       defaultColor: '#FF4D5E',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.43;
         c.fillStyle = '#F0FDF4'; c.fillRect(0, 0, W, H);
-        c.fillStyle = '#86EFAC'; c.beginPath(); c.ellipse(W * 0.5, H + 40, W * 0.72, 120, 0, 0, 7); c.fill();
+        c.fillStyle = '#86EFAC';
+        c.beginPath(); c.ellipse(cx, H + S * 0.12, W * 0.82, S * 0.22, 0, 0, 7); c.fill();
         // стебель и листики
-        c.save(); c.strokeStyle = '#16A34A'; c.lineWidth = 14; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(W / 2, 265); c.lineTo(W / 2, 480); c.stroke(); c.restore();
-        const lf1 = pEllipse(W / 2 - 58, 395, 52, 24, -0.45);
-        const lf2 = pEllipse(W / 2 + 58, 415, 52, 24, 0.45);
-        c.fillStyle = '#22C55E'; c.fill(lf1); strokePath(c, lf1, 4, '#15803D');
-        c.fill(lf2); strokePath(c, lf2, 4, '#15803D');
-        // пунктирные лепестки
-        c.save(); c.strokeStyle = 'rgba(236,72,153,0.32)'; c.lineWidth = 4.5; c.setLineDash([8, 10]);
+        c.save(); c.strokeStyle = '#16A34A'; c.lineWidth = Math.max(12, S * 0.035); c.lineCap = 'round';
+        c.beginPath(); c.moveTo(cx, cy + S * 0.12); c.lineTo(cx, H * 0.90); c.stroke(); c.restore();
+        const lf1 = pEllipse(cx - S * 0.15, cy + S * 0.51, S * 0.13, S * 0.06, -0.45);
+        const lf2 = pEllipse(cx + S * 0.15, cy + S * 0.56, S * 0.13, S * 0.06, 0.45);
+        c.fillStyle = '#22C55E'; c.fill(lf1); strokePath(c, lf1, Math.max(3.5, S * 0.008), '#15803D');
+        c.fill(lf2); strokePath(c, lf2, Math.max(3.5, S * 0.008), '#15803D');
+        // ОГРОМНЫЕ лепестки-подсказки под детский пальчик
+        c.save();
+        c.strokeStyle = 'rgba(236,72,153,0.42)'; c.lineWidth = Math.max(4.5, S * 0.011);
+        c.setLineDash([S * 0.022, S * 0.024]);
         for (let i = 0; i < 6; i++) {
           const a = i * Math.PI / 3;
-          c.beginPath(); c.arc(W / 2 + Math.cos(a) * 90, 220 + Math.sin(a) * 90, 42, 0, 7); c.stroke();
+          c.beginPath();
+          c.arc(cx + Math.cos(a) * S * 0.30, cy + Math.sin(a) * S * 0.30, S * 0.135, 0, 7);
+          c.stroke();
         }
         c.restore();
-        const core = pCircle(W / 2, 220, 56);
-        c.fillStyle = '#FDE047'; c.fill(core); strokePath(c, core, 5, '#CA8A04');
-        drawCuteFace(c, W / 2, 220, 0.65, false);
+        const core = pCircle(cx, cy, S * 0.135);
+        c.fillStyle = '#FDE047'; c.fill(core); strokePath(c, core, Math.max(4, S * 0.01), '#CA8A04');
+        drawCuteFace(c, cx, cy, S / 560, false);
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.43;
+        const targets = [];
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3;
+          targets.push({
+            kind: 'circle',
+            x: cx + Math.cos(a) * S * 0.30,
+            y: cy + Math.sin(a) * S * 0.30,
+            r: S * 0.135
+          });
+        }
+        return { targets, minNeed: 4, fullNeed: 5, S };
       }
     },
     {
@@ -636,20 +713,46 @@
       prompt: 'Нарисуй на дереве вкусные яблочки!',
       defaultColor: '#FF4D5E',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.44;
         c.fillStyle = '#EFF6FF'; c.fillRect(0, 0, W, H);
-        c.fillStyle = '#86EFAC'; c.fillRect(0, 428, W, H - 428);
-        const tr = pRoundRect(328, 285, 64, 175, 10);
-        c.fillStyle = '#A16207'; c.fill(tr); strokePath(c, tr, 5, '#713F12');
-        const cr = P();
-        cr.arc(360, 195, 118, 0, 7);
-        cr.moveTo(270 + 82, 235); cr.arc(270, 235, 82, 0, 7);
-        cr.moveTo(450 + 82, 235); cr.arc(450, 235, 82, 0, 7);
-        c.fillStyle = '#4ADE80'; c.fill(cr); strokePath(c, cr, 5, '#15803D');
-        c.save(); c.strokeStyle = 'rgba(239,68,68,0.35)'; c.lineWidth = 4; c.setLineDash([6, 8]);
-        [[300, 185], [410, 175], [355, 255], [260, 260], [455, 262]].forEach(([x, y]) => {
-          c.beginPath(); c.arc(x, y, 22, 0, 7); c.stroke();
+        c.fillStyle = '#86EFAC'; c.fillRect(0, cy + S * 0.38, W, H);
+        const tr = pRoundRect(cx - S * 0.09, cy + S * 0.10, S * 0.18, S * 0.34, S * 0.025);
+        c.fillStyle = '#A16207'; c.fill(tr); strokePath(c, tr, Math.max(4, S * 0.01), '#713F12');
+        // Огромная пышная крона ~88% ширины (обводка под заливкой — без внутренних швов)
+        const lobes = [
+          pCircle(cx, cy - S * 0.10, S * 0.28),
+          pCircle(cx - S * 0.22, cy + S * 0.02, S * 0.22),
+          pCircle(cx + S * 0.22, cy + S * 0.02, S * 0.22)
+        ];
+        const outlineW = Math.max(9, S * 0.022);
+        lobes.forEach(lp => strokePath(c, lp, outlineW, '#15803D'));
+        c.fillStyle = '#4ADE80';
+        lobes.forEach(lp => c.fill(lp));
+        // 5 КРУПНЫХ неперекрывающихся мест под яблоки
+        c.save();
+        c.strokeStyle = 'rgba(239,68,68,0.52)'; c.lineWidth = Math.max(4.5, S * 0.011);
+        c.setLineDash([S * 0.018, S * 0.020]);
+        [
+          [cx, cy - S * 0.22],
+          [cx - S * 0.25, cy - S * 0.02],
+          [cx + S * 0.25, cy - S * 0.02],
+          [cx - S * 0.11, cy + S * 0.12],
+          [cx + S * 0.12, cy + S * 0.12]
+        ].forEach(([x, y]) => {
+          c.beginPath(); c.arc(x, y, S * 0.084, 0, 7); c.stroke();
         });
         c.restore();
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.44;
+        const targets = [
+          [cx, cy - S * 0.22],
+          [cx - S * 0.25, cy - S * 0.02],
+          [cx + S * 0.25, cy - S * 0.02],
+          [cx - S * 0.11, cy + S * 0.12],
+          [cx + S * 0.12, cy + S * 0.12]
+        ].map(([x, y]) => ({ kind: 'circle', x, y, r: S * 0.084 }));
+        return { targets, minNeed: 4, fullNeed: 5, S };
       }
     },
     {
@@ -659,20 +762,40 @@
       prompt: 'Нарисуй ракете яркий огонь и звёздочки в небе!',
       defaultColor: '#FF6B35',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, ry = H * 0.41;
         c.fillStyle = '#1E1B4B'; c.fillRect(0, 0, W, H);
-        // подсказка огня и звёзд
-        c.save(); c.strokeStyle = 'rgba(251,191,36,0.35)'; c.lineWidth = 5; c.setLineDash([8, 10]); c.lineCap = 'round';
-        c.beginPath(); c.moveTo(315, 360); c.quadraticCurveTo(360, 505, 405, 360); c.stroke();
-        c.stroke(pStar(135, 130, 32, 14));
-        c.stroke(pStar(590, 170, 28, 12));
+        c.save();
+        c.strokeStyle = 'rgba(251,191,36,0.44)'; c.lineWidth = Math.max(4.5, S * 0.011);
+        c.setLineDash([S * 0.020, S * 0.022]); c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(cx - S * 0.11, ry + S * 0.19);
+        c.quadraticCurveTo(cx, ry + S * 0.56, cx + S * 0.11, ry + S * 0.19);
+        c.stroke();
+        c.stroke(pStar(cx - S * 0.34, ry - S * 0.16, S * 0.09, S * 0.04));
+        c.stroke(pStar(cx + S * 0.35, ry - S * 0.08, S * 0.085, S * 0.038));
         c.restore();
-        const wl = pPoly([[300, 265], [235, 360], [305, 345]]);
-        const wr = pPoly([[420, 265], [485, 360], [415, 345]]);
-        c.fillStyle = '#EF4444'; c.fill(wl); c.fill(wr); strokePath(c, wl, 4, '#991B1B'); strokePath(c, wr, 4, '#991B1B');
-        const bd = P(); bd.moveTo(300, 355); bd.quadraticCurveTo(288, 195, 360, 105); bd.quadraticCurveTo(432, 195, 420, 355); bd.closePath();
-        c.fillStyle = '#F8FAFC'; c.fill(bd); strokePath(c, bd, 5, '#334155');
-        const wn = pCircle(360, 232, 34);
-        c.fillStyle = '#38BDF8'; c.fill(wn); strokePath(c, wn, 5, '#1E3A8A');
+        const wl = pPoly([[cx - S * 0.13, ry - S * 0.02], [cx - S * 0.28, ry + S * 0.20], [cx - S * 0.11, ry + S * 0.17]]);
+        const wr = pPoly([[cx + S * 0.13, ry - S * 0.02], [cx + S * 0.28, ry + S * 0.20], [cx + S * 0.11, ry + S * 0.17]]);
+        c.fillStyle = '#EF4444'; c.fill(wl); c.fill(wr);
+        strokePath(c, wl, Math.max(3.5, S * 0.009), '#991B1B');
+        strokePath(c, wr, Math.max(3.5, S * 0.009), '#991B1B');
+        const bd = P();
+        bd.moveTo(cx - S * 0.13, ry + S * 0.19);
+        bd.quadraticCurveTo(cx - S * 0.16, ry - S * 0.18, cx, ry - S * 0.36);
+        bd.quadraticCurveTo(cx + S * 0.16, ry - S * 0.18, cx + S * 0.13, ry + S * 0.19);
+        bd.closePath();
+        c.fillStyle = '#F8FAFC'; c.fill(bd); strokePath(c, bd, Math.max(4, S * 0.01), '#334155');
+        const wn = pCircle(cx, ry - S * 0.06, S * 0.085);
+        c.fillStyle = '#38BDF8'; c.fill(wn); strokePath(c, wn, Math.max(4, S * 0.01), '#1E3A8A');
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, ry = H * 0.41;
+        const targets = [
+          { kind: 'circle', x: cx, y: ry + S * 0.30, r: S * 0.115 },
+          { kind: 'circle', x: cx - S * 0.34, y: ry - S * 0.16, r: S * 0.09 },
+          { kind: 'circle', x: cx + S * 0.35, y: ry - S * 0.08, r: S * 0.085 }
+        ];
+        return { targets, minNeed: 2, fullNeed: 3, S };
       }
     },
     {
@@ -682,28 +805,48 @@
       prompt: 'Укрась крылышки бабочки весёлыми узорами!',
       defaultColor: '#9333EA',
       drawScene(c, W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.49;
         c.fillStyle = '#FDF2F8'; c.fillRect(0, 0, W, H);
-        const wTL = pEllipse(245, 220, 120, 92, -0.32);
-        const wTR = pEllipse(475, 220, 120, 92, 0.32);
-        const wBL = pEllipse(260, 370, 92, 70, 0.32);
-        const wBR = pEllipse(460, 370, 92, 70, -0.32);
-        [wTL, wTR, wBL, wBR].forEach(w => { c.fillStyle = '#FFFFFF'; c.fill(w); strokePath(c, w, 5, '#6B21A8'); });
-        c.save(); c.strokeStyle = 'rgba(147,51,234,0.28)'; c.lineWidth = 4; c.setLineDash([6, 8]);
-        [[215, 200, 30], [505, 200, 30], [250, 372, 24], [470, 372, 24]].forEach(([x, y, r]) => {
+        const wTL = pEllipse(cx - S * 0.24, cy - S * 0.16, S * 0.24, S * 0.18, -0.32);
+        const wTR = pEllipse(cx + S * 0.24, cy - S * 0.16, S * 0.24, S * 0.18, 0.32);
+        const wBL = pEllipse(cx - S * 0.21, cy + S * 0.16, S * 0.19, S * 0.15, 0.32);
+        const wBR = pEllipse(cx + S * 0.21, cy + S * 0.16, S * 0.19, S * 0.15, -0.32);
+        [wTL, wTR, wBL, wBR].forEach(w => {
+          c.fillStyle = '#FFFFFF'; c.fill(w); strokePath(c, w, Math.max(4, S * 0.01), '#6B21A8');
+        });
+        c.save();
+        c.strokeStyle = 'rgba(147,51,234,0.38)'; c.lineWidth = Math.max(4, S * 0.01);
+        c.setLineDash([S * 0.018, S * 0.020]);
+        [
+          [cx - S * 0.28, cy - S * 0.19, S * 0.095],
+          [cx + S * 0.28, cy - S * 0.19, S * 0.095],
+          [cx - S * 0.23, cy + S * 0.17, S * 0.075],
+          [cx + S * 0.23, cy + S * 0.17, S * 0.075]
+        ].forEach(([x, y, r]) => {
           c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
         });
         c.restore();
-        const body = pEllipse(360, 305, 28, 108, 0);
-        const head = pCircle(360, 178, 34);
-        c.fillStyle = '#FDE047'; c.fill(body); strokePath(c, body, 5, '#854D0E');
-        c.fill(head); strokePath(c, head, 5, '#854D0E');
-        c.save(); c.strokeStyle = '#854D0E'; c.lineWidth = 4; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(346, 148); c.quadraticCurveTo(324, 106, 300, 114); c.stroke();
-        c.beginPath(); c.moveTo(374, 148); c.quadraticCurveTo(396, 106, 420, 114); c.stroke();
+        const body = pEllipse(cx, cy + S * 0.02, S * 0.06, S * 0.22, 0);
+        const head = pCircle(cx, cy - S * 0.24, S * 0.075);
+        c.fillStyle = '#FDE047'; c.fill(body); strokePath(c, body, Math.max(4, S * 0.01), '#854D0E');
+        c.fill(head); strokePath(c, head, Math.max(4, S * 0.01), '#854D0E');
+        c.save(); c.strokeStyle = '#854D0E'; c.lineWidth = Math.max(3.5, S * 0.009); c.lineCap = 'round';
+        c.beginPath(); c.moveTo(cx - S * 0.03, cy - S * 0.30); c.quadraticCurveTo(cx - S * 0.08, cy - S * 0.39, cx - S * 0.13, cy - S * 0.37); c.stroke();
+        c.beginPath(); c.moveTo(cx + S * 0.03, cy - S * 0.30); c.quadraticCurveTo(cx + S * 0.08, cy - S * 0.39, cx + S * 0.13, cy - S * 0.37); c.stroke();
         c.restore();
         c.fillStyle = '#1E293B';
-        c.beginPath(); c.arc(348, 174, 5, 0, 7); c.fill();
-        c.beginPath(); c.arc(372, 174, 5, 0, 7); c.fill();
+        c.beginPath(); c.arc(cx - S * 0.026, cy - S * 0.25, S * 0.012, 0, 7); c.fill();
+        c.beginPath(); c.arc(cx + S * 0.026, cy - S * 0.25, S * 0.012, 0, 7); c.fill();
+      },
+      getTargets(W, H) {
+        const S = Math.min(W, H * 0.88), cx = W / 2, cy = H * 0.49;
+        const targets = [
+          { kind: 'circle', x: cx - S * 0.28, y: cy - S * 0.19, r: S * 0.095 },
+          { kind: 'circle', x: cx + S * 0.28, y: cy - S * 0.19, r: S * 0.095 },
+          { kind: 'circle', x: cx - S * 0.23, y: cy + S * 0.17, r: S * 0.075 },
+          { kind: 'circle', x: cx + S * 0.23, y: cy + S * 0.17, r: S * 0.075 }
+        ];
+        return { targets, minNeed: 3, fullNeed: 4, S };
       }
     }
   ];
@@ -762,7 +905,9 @@
       if (b) b.textContent = n;
     }
 
+    let tabCleanup = null;
     function setTab(next) {
+      if (tabCleanup) { try { tabCleanup(); } catch (e) {} tabCleanup = null; }
       tab = next;
       el.querySelectorAll('.d-tab').forEach(btn => btn.classList.toggle('on', btn.dataset.tab === tab));
       if (tab === 'draw') renderDrawTab();
@@ -770,7 +915,7 @@
       else renderGalleryTab();
     }
 
-    /* ---- ВКЛАДКА 1: СВОБОДНОЕ РИСОВАНИЕ ---- */
+    /* ---- ВКЛАДКА 1: СВОБОДНОЕ РИСОВАНИЕ (на весь экран) ---- */
     function renderDrawTab() {
       const swatchesHtml = SWATCHES.map(c =>
         `<button type="button" class="draw-swatch ${color === c ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Цвет"></button>`
@@ -784,8 +929,8 @@
       }).join('');
 
       body.innerHTML = `<div class="draw-pane">
-        <div class="draw-board-wrap">
-          <canvas class="draw-cv" width="${CW}" height="${CH_H}"></canvas>
+        <div class="draw-board-wrap free-wrap">
+          <canvas class="draw-cv free-cv" width="800" height="800"></canvas>
         </div>
         <div class="draw-controls">
           <div class="draw-palette">${swatchesHtml}</div>
@@ -804,21 +949,56 @@
         </div>
       </div>`;
 
+      const wrapEl = $('.draw-board-wrap', body);
       const cv = $('.draw-cv', body);
       const dc = cv.getContext('2d');
-      dc.fillStyle = '#FFFFFF';
-      dc.fillRect(0, 0, CW, CH_H);
-
       const undo = [];
+
+      function fitCanvas(preserve) {
+        const r = wrapEl.getBoundingClientRect();
+        if (r.width < 40 || r.height < 40) return;
+        const scale = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
+        const newW = Math.max(320, Math.round(r.width * scale));
+        const newH = Math.max(240, Math.round(r.height * scale));
+        if (preserve && Math.abs(newW - cv.width) <= 8 && Math.abs(newH - cv.height) <= 8) return;
+        let copy = null;
+        if (preserve && cv.width > 0 && cv.height > 0) {
+          copy = document.createElement('canvas');
+          copy.width = cv.width; copy.height = cv.height;
+          copy.getContext('2d').drawImage(cv, 0, 0);
+        }
+        cv.width = newW; cv.height = newH;
+        dc.fillStyle = '#FFFFFF';
+        dc.fillRect(0, 0, cv.width, cv.height);
+        if (copy) {
+          const s = Math.min(newW / copy.width, newH / copy.height);
+          const dw = copy.width * s, dh = copy.height * s;
+          dc.drawImage(copy, (newW - dw) / 2, (newH - dh) / 2, dw, dh);
+          undo.length = 0;
+        }
+      }
+      fitCanvas(false);
+      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitCanvas(true)) : null;
+      if (ro) ro.observe(wrapEl);
+      const onWinResize = () => fitCanvas(true);
+      window.addEventListener('resize', onWinResize);
+      tabCleanup = () => {
+        if (ro) ro.disconnect();
+        window.removeEventListener('resize', onWinResize);
+      };
+
       const pushUndo = () => {
         try {
-          undo.push(dc.getImageData(0, 0, CW, CH_H));
+          undo.push(dc.getImageData(0, 0, cv.width, cv.height));
           if (undo.length > MAX_UNDO) undo.shift();
         } catch (e) {}
       };
       const doUndo = () => {
         if (!undo.length) return;
-        dc.putImageData(undo.pop(), 0, 0);
+        const snap = undo.pop();
+        if (snap.width === cv.width && snap.height === cv.height) {
+          dc.putImageData(snap, 0, 0);
+        }
         if (sfx && sfx.tap) sfx.tap();
       };
 
@@ -827,12 +1007,13 @@
         dc.save();
         dc.lineCap = 'round';
         dc.lineJoin = 'round';
-        const lw = drawTool === 'eraser' ? BRUSH_SIZES[brushIdx] * 1.9 : BRUSH_SIZES[brushIdx];
+        const k = Math.min(cv.width, cv.height) / 600;
+        const lw = (drawTool === 'eraser' ? BRUSH_SIZES[brushIdx] * 2.0 : BRUSH_SIZES[brushIdx]) * k;
         dc.lineWidth = lw;
         if (drawTool === 'eraser') {
           dc.strokeStyle = '#FFFFFF';
         } else if (color === 'rainbow') {
-          rainbowHue = (rainbowHue + Math.max(2, Math.hypot(x1 - x0, y1 - y0) * 0.45)) % 360;
+          rainbowHue = (rainbowHue + Math.max(2, Math.hypot(x1 - x0, y1 - y0) * 0.42)) % 360;
           dc.strokeStyle = `hsl(${rainbowHue}, 92%, 52%)`;
         } else {
           dc.strokeStyle = color;
@@ -846,16 +1027,17 @@
 
       const placeStamp = (x, y) => {
         pushUndo();
+        const stSize = Math.round(Math.min(cv.width, cv.height) * 0.17);
         if (selectedStamp.kind === 'hero') {
           const img = getHeroImg(selectedStamp.id, CH, loaded => {
-            dc.drawImage(loaded, x - 50, y - 50, 100, 100);
+            dc.drawImage(loaded, x - stSize / 2, y - stSize / 2, stSize, stSize);
           });
           if (img && img.complete && img.naturalWidth > 0) {
-            dc.drawImage(img, x - 50, y - 50, 100, 100);
+            dc.drawImage(img, x - stSize / 2, y - stSize / 2, stSize, stSize);
           }
         } else {
           dc.save();
-          dc.font = '74px serif';
+          dc.font = `${Math.round(stSize * 0.78)}px serif`;
           dc.textAlign = 'center';
           dc.textBaseline = 'middle';
           dc.fillText(selectedStamp.id, x, y);
@@ -922,7 +1104,7 @@
       $('#dClear', body).onclick = () => {
         pushUndo();
         dc.fillStyle = '#FFFFFF';
-        dc.fillRect(0, 0, CW, CH_H);
+        dc.fillRect(0, 0, cv.width, cv.height);
         if (sfx && sfx.tap) sfx.tap();
         showToast(el, 'Лист очищен — ↩️ вернёт назад!');
       };
@@ -934,7 +1116,7 @@
       };
     }
 
-    /* ---- ВКЛАДКА 2: ЖИВЫЕ РАСКРАСКИ ---- */
+    /* ---- ВКЛАДКА 2: ЖИВЫЕ РАСКРАСКИ (крупные 1:1) ---- */
     function renderColorTab() {
       const swatchesHtml = SWATCHES.map(c =>
         `<button type="button" class="draw-swatch ${color === c ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Цвет"></button>`
@@ -946,7 +1128,7 @@
       body.innerHTML = `<div class="draw-pane">
         <div class="color-strip">${stripHtml}</div>
         <div class="draw-board-wrap">
-          <canvas class="draw-cv" width="${CW}" height="${CH_H}"></canvas>
+          <canvas class="draw-cv color-cv" width="${COL_W}" height="${COL_H}"></canvas>
         </div>
         <div class="draw-controls">
           <div class="draw-palette">${swatchesHtml}</div>
@@ -966,21 +1148,24 @@
       const cv = $('.draw-cv', body);
       const vctx = cv.getContext('2d');
       const paintCv = document.createElement('canvas');
-      paintCv.width = CW; paintCv.height = CH_H;
+      paintCv.width = COL_W; paintCv.height = COL_H;
       const pctx = paintCv.getContext('2d');
+      const tmpCv = document.createElement('canvas');
+      tmpCv.width = COL_W; tmpCv.height = COL_H;
+      const tctx = tmpCv.getContext('2d');
 
       let page = null, built = null, undo = [];
 
       function composite() {
-        vctx.clearRect(0, 0, CW, CH_H);
+        vctx.clearRect(0, 0, COL_W, COL_H);
         vctx.fillStyle = '#FFFFFF';
-        vctx.fillRect(0, 0, CW, CH_H);
+        vctx.fillRect(0, 0, COL_W, COL_H);
         vctx.drawImage(paintCv, 0, 0);
         if (built && built.drawDecor) built.drawDecor(vctx);
       }
       function fillDefaults() {
         pctx.fillStyle = '#FFFFFF';
-        pctx.fillRect(0, 0, CW, CH_H);
+        pctx.fillRect(0, 0, COL_W, COL_H);
         built.regions.forEach(r => {
           pctx.save();
           pctx.fillStyle = r.initFill || '#FFFFFF';
@@ -999,72 +1184,88 @@
       }
       function pushUndo() {
         try {
-          undo.push(pctx.getImageData(0, 0, CW, CH_H));
+          undo.push(pctx.getImageData(0, 0, COL_W, COL_H));
           if (undo.length > MAX_UNDO) undo.shift();
         } catch (e) {}
       }
       function hitRegion(x, y) {
         if (!built) return null;
         for (let i = built.regions.length - 1; i >= 0; i--) {
-          if (pctx.isPointInPath(built.regions[i].path, x, y)) return built.regions[i];
+          if (pctx.isPointInPath(built.regions[i].path, x, y)) return { reg: built.regions[i], idx: i };
         }
         return null;
+      }
+      function punchHigher(ctx2, idx) {
+        if (!built || idx >= built.regions.length - 1) return;
+        ctx2.save();
+        ctx2.globalCompositeOperation = 'destination-out';
+        ctx2.fillStyle = '#000';
+        for (let j = idx + 1; j < built.regions.length; j++) {
+          ctx2.fill(built.regions[j].path);
+        }
+        ctx2.restore();
       }
 
       loadPage(colorPageId);
 
       let activeId = null, activeRegion = null, lastX = 0, lastY = 0;
-      function paintStrokeClipped(x0, y0, x1, y1, reg) {
-        pctx.save();
-        pctx.clip(reg.path);
-        pctx.lineCap = 'round';
-        pctx.lineJoin = 'round';
-        pctx.lineWidth = BRUSH_SIZES[brushIdx] * 1.15;
+      function paintStrokeClipped(x0, y0, x1, y1, hit) {
+        tctx.clearRect(0, 0, COL_W, COL_H);
+        tctx.save();
+        tctx.clip(hit.reg.path);
+        tctx.lineCap = 'round';
+        tctx.lineJoin = 'round';
+        tctx.lineWidth = BRUSH_SIZES[brushIdx] * 1.4;
         if (color === 'rainbow') {
           rainbowHue = (rainbowHue + Math.max(2, Math.hypot(x1 - x0, y1 - y0) * 0.45)) % 360;
-          pctx.strokeStyle = `hsl(${rainbowHue}, 92%, 52%)`;
+          tctx.strokeStyle = `hsl(${rainbowHue}, 92%, 52%)`;
         } else {
-          pctx.strokeStyle = color;
+          tctx.strokeStyle = color;
         }
-        pctx.beginPath();
-        pctx.moveTo(x0, y0);
-        pctx.lineTo(x1, y1);
-        pctx.stroke();
-        pctx.restore();
+        tctx.beginPath();
+        tctx.moveTo(x0, y0);
+        tctx.lineTo(x1, y1);
+        tctx.stroke();
+        tctx.restore();
+        punchHigher(tctx, hit.idx);
+        pctx.drawImage(tmpCv, 0, 0);
       }
 
       cv.addEventListener('pointerdown', e => {
         if (activeId !== null || (e.button && e.button !== 0)) return;
         const [x, y] = canvasPoint(cv, e);
-        const reg = hitRegion(x, y);
-        if (!reg) return;
+        const hit = hitRegion(x, y);
+        if (!hit) return;
         if (colorTool === 'fill') {
           pushUndo();
-          pctx.save();
-          pctx.clip(reg.path);
+          tctx.clearRect(0, 0, COL_W, COL_H);
+          tctx.save();
+          tctx.clip(hit.reg.path);
           if (color === 'rainbow') {
-            const g = pctx.createLinearGradient(0, 0, CW, CH_H);
+            const g = tctx.createLinearGradient(0, 0, COL_W, COL_H);
             g.addColorStop(0, '#FF4D5E');
             g.addColorStop(0.25, '#FFB800');
             g.addColorStop(0.5, '#22C55E');
             g.addColorStop(0.75, '#2596FF');
             g.addColorStop(1, '#9333EA');
-            pctx.fillStyle = g;
+            tctx.fillStyle = g;
           } else {
-            pctx.fillStyle = color;
+            tctx.fillStyle = color;
           }
-          pctx.fillRect(0, 0, CW, CH_H);
-          pctx.restore();
+          tctx.fillRect(0, 0, COL_W, COL_H);
+          tctx.restore();
+          punchHigher(tctx, hit.idx);
+          pctx.drawImage(tmpCv, 0, 0);
           composite();
           if (sfx && sfx.tap) sfx.tap();
           return;
         }
         activeId = e.pointerId;
-        activeRegion = reg;
+        activeRegion = hit;
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
         pushUndo();
         lastX = x; lastY = y;
-        paintStrokeClipped(x, y, x + 0.1, y + 0.1, reg);
+        paintStrokeClipped(x, y, x + 0.1, y + 0.1, hit);
         composite();
       });
       cv.addEventListener('pointermove', e => {
@@ -1189,14 +1390,158 @@
       if (sfx && sfx.tap) sfx.tap();
       setTab(btn.dataset.tab);
     });
-    $('#bk', el).onclick = () => { if (sfx && sfx.tap) sfx.tap(); if (backScreen) backScreen(); };
+    $('#bk', el).onclick = () => { if (tabCleanup) { try { tabCleanup(); } catch (e) {} tabCleanup = null; } if (sfx && sfx.tap) sfx.tap(); if (backScreen) backScreen(); };
     setTab(tab);
     if (tab === 'draw' && speak) {
       setTimeout(() => speak('Мастерская художника! Выбирай цвет и рисуй, что захочешь!', RATE.hint), 320);
     }
   }
 
-  /* ---------- УРОК «ДОРИСУЙ КАРТИНКУ» (встроен в тропинку motor) ---------- */
+  /* ---------- проверка нарисованных объектов по пунктиру и анти-каляка ---------- */
+  function evaluateFinishDraw(drawCv, scene) {
+    const W = drawCv.width, H = drawCv.height;
+    const spec = (scene && scene.getTargets) ? scene.getTargets(W, H) : null;
+    if (!spec || !spec.targets || !spec.targets.length || !W || !H) {
+      return { status: 'ok', doneFlags: [], doneCount: 0, totalCount: 0, minNeed: 0, fullNeed: 0, inRatio: 1, qualityPen: 0, targets: [], S: Math.min(W, H) };
+    }
+    const { targets, minNeed, fullNeed, S } = spec;
+    let data;
+    try {
+      data = drawCv.getContext('2d').getImageData(0, 0, W, H).data;
+    } catch (e) {
+      return { status: 'ok', doneFlags: targets.map(() => true), doneCount: targets.length, totalCount: targets.length, minNeed, fullNeed, inRatio: 1, qualityPen: 0, targets, S };
+    }
+    const step = Math.max(4, Math.round(Math.min(W, H) / 140));
+    const states = targets.map(t => {
+      if (t.kind === 'circle') {
+        const rHit = t.r * 1.12, rAllow = t.r * 1.45;
+        return {
+          t, rHit2: rHit * rHit, rAllow2: rAllow * rAllow,
+          insideTotal: 0, insideHits: 0,
+          minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity
+        };
+      }
+      if (t.kind === 'seg') {
+        const dx = t.x2 - t.x1, dy = t.y2 - t.y1;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        return {
+          t, len, ux: dx / len, uy: dy / len,
+          hitTol: Math.max(12, S * 0.055),
+          allowTol: Math.max(18, S * 0.095),
+          buckets: [0, 0, 0, 0, 0, 0]
+        };
+      }
+      // rect
+      const padH = S * 0.025, padA = S * 0.06;
+      return {
+        t,
+        hx0: t.x - padH, hy0: t.y - padH, hx1: t.x + t.w + padH, hy1: t.y + t.h + padH,
+        ax0: t.x - padA, ay0: t.y - padA, ax1: t.x + t.w + padA, ay1: t.y + t.h + padA,
+        insideTotal: 0, insideHits: 0,
+        cells: [0, 0, 0, 0, 0, 0, 0, 0, 0]
+      };
+    });
+
+    let totalPainted = 0, inZonePainted = 0;
+    for (let y = 0; y < H; y += step) {
+      const rowOff = y * W * 4;
+      for (let x = 0; x < W; x += step) {
+        const alpha = data[rowOff + x * 4 + 3];
+        const painted = alpha > 20;
+        let inAny = false;
+        if (painted) totalPainted++;
+
+        for (let i = 0; i < states.length; i++) {
+          const st = states[i];
+          const t = st.t;
+          if (t.kind === 'circle') {
+            const dx = x - t.x, dy = y - t.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= st.rHit2) {
+              st.insideTotal++;
+              if (painted) {
+                st.insideHits++;
+                if (x < st.minX) st.minX = x;
+                if (x > st.maxX) st.maxX = x;
+                if (y < st.minY) st.minY = y;
+                if (y > st.maxY) st.maxY = y;
+                inAny = true;
+              }
+            } else if (painted && d2 <= st.rAllow2) {
+              inAny = true;
+            }
+          } else if (t.kind === 'seg') {
+            if (painted) {
+              const rx = x - t.x1, ry = y - t.y1;
+              const proj = rx * st.ux + ry * st.uy;
+              if (proj >= -0.08 * st.len && proj <= 1.08 * st.len) {
+                const perp = Math.abs(rx * st.uy - ry * st.ux);
+                if (perp <= st.hitTol) {
+                  const bi = Math.max(0, Math.min(5, Math.floor((proj / st.len) * 6)));
+                  st.buckets[bi] = 1;
+                  inAny = true;
+                } else if (perp <= st.allowTol) {
+                  inAny = true;
+                }
+              }
+            }
+          } else {
+            // rect
+            if (x >= st.hx0 && x <= st.hx1 && y >= st.hy0 && y <= st.hy1) {
+              st.insideTotal++;
+              if (painted) {
+                st.insideHits++;
+                const cx = Math.max(0, Math.min(2, Math.floor(((x - st.hx0) / Math.max(1, st.hx1 - st.hx0)) * 3)));
+                const cy = Math.max(0, Math.min(2, Math.floor(((y - st.hy0) / Math.max(1, st.hy1 - st.hy0)) * 3)));
+                st.cells[cy * 3 + cx] = 1;
+                inAny = true;
+              }
+            } else if (painted && x >= st.ax0 && x <= st.ax1 && y >= st.ay0 && y <= st.ay1) {
+              inAny = true;
+            }
+          }
+        }
+        if (painted && inAny) inZonePainted++;
+      }
+    }
+
+    const doneFlags = states.map(st => {
+      const t = st.t;
+      if (t.kind === 'circle') {
+        if (st.insideTotal <= 0 || st.insideHits <= 0) return false;
+        const spread = Math.hypot(st.maxX - st.minX, st.maxY - st.minY);
+        return (st.insideHits / st.insideTotal) >= 0.11 && spread >= t.r * 0.65;
+      }
+      if (t.kind === 'seg') {
+        let cnt = 0;
+        for (let b = 0; b < 6; b++) cnt += st.buckets[b];
+        return cnt >= 3;
+      }
+      if (st.insideTotal <= 0) return false;
+      let hitCells = 0;
+      for (let c = 0; c < 9; c++) hitCells += st.cells[c];
+      return (st.insideHits / st.insideTotal) >= 0.11 && hitCells >= 4;
+    });
+
+    let doneCount = 0;
+    for (let i = 0; i < doneFlags.length; i++) if (doneFlags[i]) doneCount++;
+    const inRatio = totalPainted > 0 ? inZonePainted / totalPainted : 0;
+
+    let status;
+    if (totalPainted < 10) {
+      status = 'empty';
+    } else if (doneCount < minNeed) {
+      status = (inRatio < 0.42 && totalPainted > 35) ? 'messy' : 'incomplete';
+    } else if (inRatio < 0.45) {
+      status = 'messy';
+    } else {
+      status = 'ok';
+    }
+    const qualityPen = (status === 'ok' && doneCount >= fullNeed && inRatio >= 0.60) ? 0 : 1;
+    return { status, doneFlags, doneCount, totalCount: targets.length, minNeed, fullNeed, inRatio, qualityPen, targets, S };
+  }
+
+  /* ---------- УРОК «ДОРИСУЙ КАРТИНКУ» (встроен в тропинку motor, на весь экран) ---------- */
   function runFinishDraw(stage, L, api, ctx) {
     const { curProfile, store, sfx, RATE, h } = ctx;
     const p = curProfile();
@@ -1204,14 +1549,19 @@
     const scenes = ids.map(id => SCENE_MAP[id]).filter(Boolean);
     if (!scenes.length) scenes.push(SCENES[0]);
 
+    const lessonEl = stage.closest ? stage.closest('.lesson') : null;
+    if (lessonEl) lessonEl.classList.add('lesson-draw');
+
     const wrap = h(`<div class="fd-wrap">
-      <div class="task-label" id="fdLbl"></div>
       <div class="fd-board">
-        <canvas class="fd-cv" width="${FW}" height="${FH}"></canvas>
+        <div class="fd-pill" id="fdLbl"></div>
+        <canvas class="fd-cv" width="800" height="800"></canvas>
       </div>
       <div class="fd-bar">
         <div class="fd-colors">${FD_SWATCHES.map(c => `<button type="button" class="draw-swatch sm" data-c="${c}" style="background:${c}" aria-label="Цвет"></button>`).join('')}</div>
         <div class="fd-right">
+          <button type="button" class="sz-btn on" data-fbs="0" aria-label="Тонкая кисть"><i style="width:9px;height:9px"></i></button>
+          <button type="button" class="sz-btn" data-fbs="1" aria-label="Толстая кисть"><i style="width:17px;height:17px"></i></button>
           <button type="button" class="draw-act-btn" id="fdUndo" aria-label="Назад">↩️</button>
           <button type="button" class="draw-act-btn" id="fdClear" aria-label="Очистить">🗑️</button>
           <button type="button" class="draw-act-btn save" id="fdSave" aria-label="Сохранить">💾</button>
@@ -1221,26 +1571,128 @@
     </div>`);
     stage.appendChild(wrap);
 
+    const board = wrap.querySelector('.fd-board');
     const lbl = wrap.querySelector('#fdLbl');
     const cv = wrap.querySelector('.fd-cv');
     const vctx = cv.getContext('2d');
     const drawCv = document.createElement('canvas');
-    drawCv.width = FW; drawCv.height = FH;
+    drawCv.width = 800; drawCv.height = 800;
     const dctx = drawCv.getContext('2d');
 
     const doneBtn = wrap.querySelector('#fdDone');
-    let si = 0, scene = scenes[0], curColor = FD_SWATCHES[0], drawnLen = 0, undo = [], busy = false, alive = true, sparkRaf = 0;
+    const clearBtn = wrap.querySelector('#fdClear');
+    let si = 0, scene = scenes[0], curColor = FD_SWATCHES[0], fdSizeIdx = 0, drawnLen = 0, undo = [], busy = false, alive = true, sparkRaf = 0;
     let sparks = [];
+    let lastEval = null, prevDoneCount = 0, scenePen = 0, hintPulseUntil = 0, evalThrottle = 0, clearPulseTimer = 0;
 
-    function render(now) {
-      vctx.clearRect(0, 0, FW, FH);
-      scene.drawScene(vctx, FW, FH);
+    function recheck(playChime = false) {
+      lastEval = evaluateFinishDraw(drawCv, scene);
+      if (playChime && lastEval.doneCount > prevDoneCount && sfx && sfx.tap) {
+        try { sfx.tap(); } catch (e) {}
+      }
+      prevDoneCount = lastEval.doneCount;
+      if (lastEval.status === 'messy') {
+        lbl.textContent = `Рисуй по пунктиру! · ${lastEval.doneCount}/${lastEval.totalCount}`;
+        lbl.classList.add('warn');
+        lbl.classList.remove('ok');
+      } else if (lastEval.status === 'ok') {
+        lbl.textContent = `${scene.title} · ${lastEval.doneCount}/${lastEval.totalCount} ✓`;
+        lbl.classList.add('ok');
+        lbl.classList.remove('warn');
+      } else {
+        lbl.textContent = `${scene.title} · ${lastEval.doneCount}/${lastEval.totalCount}`;
+        lbl.classList.remove('ok', 'warn');
+      }
+      doneBtn.classList.toggle('ready', lastEval.status === 'ok');
+      return lastEval;
+    }
+
+    function flashClear() {
+      clearBtn.classList.remove('pulse-hint');
+      void clearBtn.offsetWidth;
+      clearBtn.classList.add('pulse-hint');
+      if (clearPulseTimer) clearTimeout(clearPulseTimer);
+      clearPulseTimer = setTimeout(() => { clearBtn.classList.remove('pulse-hint'); }, 1650);
+    }
+
+    function triggerHintPulse() {
+      hintPulseUntil = performance.now() + 1600;
+      if (!sparkRaf && alive) sparkRaf = requestAnimationFrame(render);
+      else render();
+    }
+
+    function render(now, forSave = false) {
+      const W = cv.width, H = cv.height;
+      if (!W || !H) return;
+      const tNow = now || performance.now();
+      vctx.clearRect(0, 0, W, H);
+      scene.drawScene(vctx, W, H);
       vctx.drawImage(drawCv, 0, 0);
+
+      if (!forSave && lastEval && lastEval.targets && lastEval.targets.length) {
+        const S = lastEval.S || Math.min(W, H);
+        const pulsing = tNow < hintPulseUntil;
+        const pulseAlpha = pulsing ? (0.45 + 0.5 * Math.abs(Math.sin(tNow / 130))) : 0;
+        const badgeR = Math.max(12, S * 0.032);
+
+        for (let i = 0; i < lastEval.targets.length; i++) {
+          const tg = lastEval.targets[i];
+          const done = lastEval.doneFlags[i];
+          if (done) {
+            let bx, by;
+            if (tg.kind === 'circle') {
+              bx = tg.x + tg.r * 0.72;
+              by = tg.y - tg.r * 0.72;
+            } else if (tg.kind === 'seg') {
+              bx = (tg.x1 + tg.x2) / 2;
+              by = (tg.y1 + tg.y2) / 2;
+            } else {
+              bx = tg.x + tg.w;
+              by = tg.y;
+            }
+            vctx.save();
+            vctx.fillStyle = '#22C55E';
+            vctx.strokeStyle = '#FFFFFF';
+            vctx.lineWidth = Math.max(2.5, badgeR * 0.2);
+            vctx.beginPath();
+            vctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+            vctx.fill();
+            vctx.stroke();
+            vctx.strokeStyle = '#FFFFFF';
+            vctx.lineWidth = Math.max(2.5, badgeR * 0.22);
+            vctx.lineCap = 'round';
+            vctx.lineJoin = 'round';
+            vctx.beginPath();
+            vctx.moveTo(bx - badgeR * 0.42, by + badgeR * 0.04);
+            vctx.lineTo(bx - badgeR * 0.10, by + badgeR * 0.36);
+            vctx.lineTo(bx + badgeR * 0.44, by - badgeR * 0.32);
+            vctx.stroke();
+            vctx.restore();
+          } else if (pulsing) {
+            vctx.save();
+            vctx.strokeStyle = `rgba(249,115,22,${pulseAlpha.toFixed(2)})`;
+            vctx.lineWidth = Math.max(5.5, S * 0.015);
+            vctx.setLineDash([S * 0.022, S * 0.018]);
+            vctx.lineCap = 'round';
+            vctx.beginPath();
+            if (tg.kind === 'circle') {
+              vctx.arc(tg.x, tg.y, tg.r * 1.04, 0, Math.PI * 2);
+            } else if (tg.kind === 'seg') {
+              vctx.moveTo(tg.x1, tg.y1);
+              vctx.lineTo(tg.x2, tg.y2);
+            } else {
+              vctx.rect(tg.x - 4, tg.y - 4, tg.w + 8, tg.h + 8);
+            }
+            vctx.stroke();
+            vctx.restore();
+          }
+        }
+      }
+
       if (sparks.length) {
-        const t = now || performance.now();
-        sparks = sparks.filter(sp => (t - sp.start) < sp.dur);
+        sparks = sparks.filter(sp => (tNow - sp.start) < sp.dur);
         sparks.forEach(sp => {
-          const k = (t - sp.start) / sp.dur;
+          const k = (tNow - sp.start) / sp.dur;
           vctx.save();
           vctx.globalAlpha = Math.max(0, 1 - k);
           vctx.font = `${sp.size}px serif`;
@@ -1249,10 +1701,40 @@
           vctx.fillText(sp.e, sp.x + sp.vx * k, sp.y + sp.vy * k);
           vctx.restore();
         });
-        if (sparks.length && alive) sparkRaf = requestAnimationFrame(render);
-        else sparkRaf = 0;
+      }
+
+      if (!forSave && (sparks.length || tNow < hintPulseUntil) && alive) {
+        sparkRaf = requestAnimationFrame(render);
+      } else {
+        sparkRaf = 0;
       }
     }
+
+    function fitBoard(preserve) {
+      const r = board.getBoundingClientRect();
+      if (r.width < 40 || r.height < 40) return;
+      const scale = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
+      const newW = Math.max(320, Math.round(r.width * scale));
+      const newH = Math.max(240, Math.round(r.height * scale));
+      if (preserve && Math.abs(newW - cv.width) <= 8 && Math.abs(newH - cv.height) <= 8) return;
+      let copy = null;
+      if (preserve && drawCv.width > 0 && drawCv.height > 0 && drawnLen > 0) {
+        copy = document.createElement('canvas');
+        copy.width = drawCv.width; copy.height = drawCv.height;
+        copy.getContext('2d').drawImage(drawCv, 0, 0);
+      }
+      cv.width = newW; cv.height = newH;
+      drawCv.width = newW; drawCv.height = newH;
+      if (copy) {
+        const s = Math.min(newW / copy.width, newH / copy.height);
+        const dw = copy.width * s, dh = copy.height * s;
+        dctx.drawImage(copy, (newW - dw) / 2, (newH - dh) / 2, dw, dh);
+        undo = [];
+      }
+      recheck(false);
+      render();
+    }
+
     function syncColors() {
       wrap.querySelectorAll('.draw-swatch').forEach(b => b.classList.toggle('on', b.dataset.c === curColor));
     }
@@ -1263,10 +1745,12 @@
       undo = [];
       sparks = [];
       busy = false;
-      dctx.clearRect(0, 0, FW, FH);
-      doneBtn.classList.remove('ready');
-      lbl.textContent = scene.title;
+      prevDoneCount = 0;
+      hintPulseUntil = 0;
+      clearBtn.classList.remove('pulse-hint');
+      dctx.clearRect(0, 0, drawCv.width, drawCv.height);
       syncColors();
+      recheck(false);
       api.dots(scenes.length, si);
       api.say(scene.prompt, { rate: RATE ? RATE.hint : 0.78 });
       render();
@@ -1274,14 +1758,16 @@
     function burstSparks() {
       const emojis = ['✨', '⭐', '🌟', '🎉', '💛'];
       const now = performance.now();
-      for (let i = 0; i < 20; i++) {
+      const W = cv.width, H = cv.height;
+      const base = Math.min(W, H);
+      for (let i = 0; i < 22; i++) {
         const a = Math.random() * Math.PI * 2;
-        const dist = 90 + Math.random() * 190;
+        const dist = base * (0.16 + Math.random() * 0.34);
         sparks.push({
-          x: FW / 2, y: FH / 2,
-          vx: Math.cos(a) * dist, vy: Math.sin(a) * dist - 30,
+          x: W / 2, y: H / 2,
+          vx: Math.cos(a) * dist, vy: Math.sin(a) * dist - base * 0.06,
           e: emojis[i % emojis.length],
-          size: 24 + Math.floor(Math.random() * 20),
+          size: Math.round(base * (0.045 + Math.random() * 0.035)),
           start: now, dur: 720 + Math.random() * 260
         });
       }
@@ -1290,16 +1776,17 @@
 
     const pushUndo = () => {
       try {
-        undo.push({ img: dctx.getImageData(0, 0, FW, FH), len: drawnLen });
+        undo.push({ img: dctx.getImageData(0, 0, drawCv.width, drawCv.height), len: drawnLen });
         if (undo.length > MAX_UNDO) undo.shift();
       } catch (e) {}
     };
 
     let activeId = null, lastX = 0, lastY = 0;
     const strokeSeg = (x0, y0, x1, y1) => {
+      const S = Math.min(cv.width, cv.height);
       dctx.save();
       dctx.strokeStyle = curColor;
-      dctx.lineWidth = 14;
+      dctx.lineWidth = Math.max(10, S * (fdSizeIdx === 1 ? 0.038 : 0.022));
       dctx.lineCap = 'round';
       dctx.lineJoin = 'round';
       dctx.beginPath();
@@ -1308,7 +1795,6 @@
       dctx.stroke();
       dctx.restore();
       drawnLen += Math.hypot(x1 - x0, y1 - y0);
-      if (drawnLen >= 100) doneBtn.classList.add('ready');
     };
 
     cv.addEventListener('pointerdown', e => {
@@ -1326,9 +1812,20 @@
       const [x, y] = canvasPoint(cv, e);
       strokeSeg(lastX, lastY, x, y);
       lastX = x; lastY = y;
+      const now = performance.now();
+      if (now - evalThrottle >= 120) {
+        evalThrottle = now;
+        recheck(true);
+      }
       render();
     });
-    const endPtr = e => { if (activeId === e.pointerId) activeId = null; };
+    const endPtr = e => {
+      if (activeId === e.pointerId) {
+        activeId = null;
+        recheck(true);
+        render();
+      }
+    };
     cv.addEventListener('pointerup', endPtr);
     cv.addEventListener('pointercancel', endPtr);
     cv.addEventListener('lostpointercapture', endPtr);
@@ -1338,37 +1835,61 @@
       syncColors();
       if (sfx && sfx.tap) sfx.tap();
     });
+    wrap.querySelectorAll('[data-fbs]').forEach(b => b.onclick = () => {
+      fdSizeIdx = +b.dataset.fbs;
+      wrap.querySelectorAll('[data-fbs]').forEach(x => x.classList.toggle('on', +x.dataset.fbs === fdSizeIdx));
+      if (sfx && sfx.tap) sfx.tap();
+    });
     wrap.querySelector('#fdUndo').onclick = () => {
       if (busy || !undo.length) return;
       const prev = undo.pop();
-      dctx.putImageData(prev.img, 0, 0);
-      drawnLen = prev.len;
-      doneBtn.classList.toggle('ready', drawnLen >= 100);
-      render();
+      if (prev.img.width === drawCv.width && prev.img.height === drawCv.height) {
+        dctx.putImageData(prev.img, 0, 0);
+        drawnLen = prev.len;
+        recheck(false);
+        render();
+      }
       if (sfx && sfx.tap) sfx.tap();
     };
-    wrap.querySelector('#fdClear').onclick = () => {
+    clearBtn.onclick = () => {
       if (busy) return;
       pushUndo();
-      dctx.clearRect(0, 0, FW, FH);
+      dctx.clearRect(0, 0, drawCv.width, drawCv.height);
       drawnLen = 0;
-      doneBtn.classList.remove('ready');
+      clearBtn.classList.remove('pulse-hint');
+      hintPulseUntil = 0;
+      recheck(false);
       render();
       if (sfx && sfx.tap) sfx.tap();
     };
     wrap.querySelector('#fdSave').onclick = () => {
-      render();
+      render(0, true);
       if (saveDrawing(cv, scene.title, p, store, sfx)) {
         showToast(stage, 'Сохранено в галерею! 🖼️');
       }
+      render();
     };
     doneBtn.onclick = async () => {
       if (busy) return;
-      if (drawnLen < 100) {
+      const ev = recheck(false);
+      if (ev.status === 'empty') {
+        triggerHintPulse();
         api.say('Сначала нарисуй немного пальчиком!', { rate: RATE ? RATE.hint : 0.78 });
         return;
       }
+      if (ev.status === 'messy') {
+        triggerHintPulse();
+        flashClear();
+        api.bad('Слишком много линий мимо! Нажми 🗑️ и рисуй по пунктиру.', { speak: 'Почти! Попробуй ещё!', rate: RATE ? RATE.hint : 0.78 });
+        return;
+      }
+      if (ev.status === 'incomplete') {
+        triggerHintPulse();
+        api.bad('Дорисуй ещё по пунктиру!', { speak: 'Почти! Попробуй ещё!', rate: RATE ? RATE.hint : 0.78 });
+        return;
+      }
       busy = true;
+      scenePen += ev.qualityPen;
       burstSparks();
       await api.good('Какая красота! Ты настоящий художник!');
       if (!alive) return;
@@ -1379,13 +1900,30 @@
         loadScene();
       } else {
         api.dots(scenes.length, scenes.length);
-        api.done(0);
+        api.done(0, scenePen);
       }
     };
 
-    api.onHint(() => { api.say(scene.prompt, { rate: RATE ? RATE.hint : 0.78 }); });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitBoard(true)) : null;
+    if (ro) ro.observe(board);
+    const onWinResize = () => fitBoard(true);
+    window.addEventListener('resize', onWinResize);
+
+    api.onHint(() => {
+      triggerHintPulse();
+      api.say(scene.prompt, { rate: RATE ? RATE.hint : 0.78 });
+    });
+    fitBoard(false);
     loadScene();
-    return () => { alive = false; if (sparkRaf) cancelAnimationFrame(sparkRaf); };
+    requestAnimationFrame(() => { if (alive) fitBoard(true); });
+    return () => {
+      alive = false;
+      if (sparkRaf) cancelAnimationFrame(sparkRaf);
+      if (clearPulseTimer) clearTimeout(clearPulseTimer);
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', onWinResize);
+      if (lessonEl) lessonEl.classList.remove('lesson-draw');
+    };
   }
 
   global.KBDrawing = {

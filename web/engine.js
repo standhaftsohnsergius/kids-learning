@@ -323,28 +323,57 @@
   const TRACE_BANK = {
     0: [
       { n: 'Ровная тропинка', p: [[.1, .5], [.9, .5]] },
-      { n: 'Прыг-скок', p: [[.1, .65], [.32, .38], [.54, .65], [.76, .38], [.9, .58]] },
-      { n: 'Лёгкая волна', p: fnPts(t => [.1 + .8 * t, .5 + .14 * Math.sin(t * Math.PI * 2)]) },
       { n: 'Капелька вниз', p: [[.5, .12], [.5, .88]] },
+      { n: 'Горка вниз', p: [[.14, .18], [.86, .82]] },
+      { n: 'Горка вверх', p: [[.14, .82], [.86, .18]] },
+      { n: 'Лёгкая волна', p: fnPts(t => [.1 + .8 * t, .5 + .14 * Math.sin(t * Math.PI * 2)]) },
+      { n: 'Прыг-скок', p: [[.1, .65], [.32, .38], [.54, .65], [.76, .38], [.9, .58]] },
       { n: 'Солнышко', p: circPts(.5, .5, .3) },
-      { n: 'Горка вниз', p: [[.14, .18], [.86, .82]] }
+      { n: 'Радуга', p: fnPts(t => [.5 - .36 * Math.cos(t * Math.PI), .68 - .36 * Math.sin(t * Math.PI)]) },
+      { n: 'Улыбка', p: fnPts(t => [.5 - .36 * Math.cos(t * Math.PI), .34 + .36 * Math.sin(t * Math.PI)]) },
+      { n: 'Мостик', p: [[.1, .68], [.3, .36], [.7, .36], [.9, .68]] },
+      { n: 'Крыша', p: [[.14, .72], [.5, .24], [.86, .72]] },
+      { n: 'Галочка', p: [[.16, .48], [.42, .76], [.84, .24]] },
+      { n: 'Буква Г', p: [[.3, .86], [.3, .16], [.76, .16]] },
+      { n: 'Буква Л', p: [[.2, .86], [.5, .16], [.8, .86]] },
+      { n: 'Флажок', p: [[.28, .86], [.28, .18], [.76, .34], [.28, .5]] },
+      { n: 'Яичко', p: circPts(.5, .5, .22, .34) }
     ],
     1: [
       { n: 'Речка-волна', p: fnPts(t => [.08 + .84 * t, .5 + .18 * Math.sin(t * Math.PI * 4)]) },
       { n: 'Высокие горки', p: [[.08, .76], [.26, .24], [.44, .76], [.62, .24], [.8, .76], [.92, .4]] },
       { n: 'Окошко', p: [[.2, .2], [.8, .2], [.8, .8], [.2, .8], [.2, .2]] },
+      { n: 'Кирпичик', p: [[.1, .3], [.9, .3], [.9, .7], [.1, .7], [.1, .3]] },
       { n: 'Ёлочка', p: [[.5, .12], [.84, .82], [.16, .82], [.5, .12]] },
+      { n: 'Ромб', p: [[.5, .12], [.86, .5], [.5, .88], [.14, .5], [.5, .12]] },
       { n: 'Заборчик', p: [[.1, .72], [.1, .3], [.3, .3], [.3, .72], [.5, .72], [.5, .3], [.7, .3], [.7, .72], [.9, .72]] },
-      { n: 'Облачко', p: fnPts(t => [.12 + .76 * t, .58 - .2 * Math.abs(Math.sin(t * Math.PI * 4))], 160) }
+      { n: 'Облачко', p: fnPts(t => [.12 + .76 * t, .58 - .2 * Math.abs(Math.sin(t * Math.PI * 4))], 160) },
+      { n: 'Змейка', p: fnPts(t => [.5 + .25 * Math.sin(t * Math.PI * 4), .1 + .8 * t]) },
+      { n: 'Лесенка', p: [[.12, .84], [.12, .64], [.36, .64], [.36, .44], [.6, .44], [.6, .24], [.86, .24]] },
+      { n: 'Корона', p: [[.14, .76], [.14, .3], [.34, .52], [.5, .22], [.66, .52], [.86, .3], [.86, .76], [.14, .76]] },
+      { n: 'Кораблик', p: [[.12, .56], [.88, .56], [.74, .8], [.26, .8], [.12, .56]] },
+      { n: 'Буква П', p: [[.25, .86], [.25, .16], [.75, .16], [.75, .86]] },
+      { n: 'Буква С', p: fnPts(t => { const a = -Math.PI / 4 - t * Math.PI * 1.5; return [.52 + .28 * Math.cos(a), .5 + .34 * Math.sin(a)]; }) },
+      { n: 'Цифра 1', p: [[.36, .34], [.54, .14], [.54, .86]] },
+      { n: 'Цифра 7', p: [[.24, .18], [.76, .18], [.4, .86]] }
     ],
     2: [
       { n: 'Улитка', p: fnPts(t => { const a = t * Math.PI * 5, r = .4 * (1 - t * .85); return [.5 + r * Math.cos(a), .5 + r * Math.sin(a)]; }, 220) },
+      { n: 'Водоворот', p: fnPts(t => { const a = -t * Math.PI * 6, r = .4 * (1 - t * .85); return [.5 + r * Math.cos(a), .5 + r * Math.sin(a)]; }, 260) },
+      { n: 'Раскрутка', p: fnPts(t => { const a = t * Math.PI * 4, r = .06 + .34 * t; return [.5 + r * Math.cos(a), .5 + r * Math.sin(a)]; }, 220) },
       { n: 'Восьмёрка', p: fnPts(t => { const a = t * 2 * Math.PI; return [.5 + .38 * Math.sin(a), .5 + .22 * Math.sin(2 * a)]; }, 200) },
+      { n: 'Восьмёрка стоит', p: fnPts(t => { const a = t * 2 * Math.PI; return [.5 + .22 * Math.sin(2 * a), .5 + .38 * Math.sin(a)]; }, 200) },
+      { n: 'Сердечко', p: fnPts(t => { const a = t * 2 * Math.PI; return [.5 + .022 * 16 * Math.pow(Math.sin(a), 3), .48 - .022 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; }, 200) },
       { n: 'Звёздочка', p: [[.5, .1], [.73, .85], [.12, .38], [.88, .38], [.27, .85], [.5, .1]] },
+      { n: 'Конверт', p: [[.15, .85], [.15, .4], [.85, .4], [.85, .85], [.15, .85], [.5, .55], [.85, .85]] },
+      { n: 'Молния', p: [[.62, .1], [.3, .54], [.62, .5], [.36, .9]] },
+      { n: 'Пружинка', p: fnPts(t => [.16 + .66 * t + .07 * Math.cos(t * Math.PI * 8 + Math.PI), .5 + .15 * Math.sin(t * Math.PI * 8 + Math.PI)], 200) },
+      { n: 'Колечки', p: fnPts(t => [.18 + .62 * t + .08 * Math.cos(t * Math.PI * 6 + Math.PI), .5 + .18 * Math.sin(t * Math.PI * 6 + Math.PI)], 200) },
+      { n: 'Песочные часы', p: [[.22, .16], [.78, .16], [.22, .84], [.78, .84], [.22, .16]] },
       { n: 'Буква М', p: [[.16, .86], [.22, .16], [.5, .58], [.78, .16], [.84, .86]] },
-      { n: 'Цифра 2', p: [...fnPts(t => { const a = -Math.PI * .92 + t * Math.PI * 1.1; return [.5 + .23 * Math.cos(a), .32 + .18 * Math.sin(a)]; }, 60), [.26, .84], [.76, .84]] },
-      { n: 'Пружинка', p: fnPts(t => [.12 + .7 * t + .08 * Math.cos(t * Math.PI * 8 + Math.PI), .5 + .15 * Math.sin(t * Math.PI * 8 + Math.PI)], 200) },
-      { n: 'Молния', p: [[.62, .1], [.3, .54], [.62, .5], [.36, .9]] }
+      { n: 'Буква И', p: [[.25, .16], [.25, .86], [.75, .16], [.75, .86]] },
+      { n: 'Буква З', p: fnPts(t => t <= .5 ? (() => { const a = -Math.PI * .78 + (t * 2) * Math.PI * 1.28; return [.46 + .2 * Math.cos(a), .34 + .16 * Math.sin(a)]; })() : (() => { const a = -Math.PI * .5 + ((t - .5) * 2) * Math.PI * 1.28; return [.46 + .23 * Math.cos(a), .68 + .18 * Math.sin(a)]; })(), 160) },
+      { n: 'Цифра 2', p: [...fnPts(t => { const a = -Math.PI * .92 + t * Math.PI * 1.1; return [.5 + .23 * Math.cos(a), .32 + .18 * Math.sin(a)]; }, 60), [.26, .84], [.76, .84]] }
     ]
   };
 
@@ -543,6 +572,24 @@
     [['📚', '✏️', '📐'], '🍦', 'Это школьные вещи, а мороженое — лакомство.']
   ];
 
+  /* ---------- защита от повторов в сессии и внутри одной тропинки ---------- */
+  const sessionHistory = {};
+  function sessBucketSet(profile, bucket, create) {
+    const pid = (profile && profile.id) ? profile.id : 'default';
+    const k = pid + ':' + bucket;
+    if (!sessionHistory[k] && create) sessionHistory[k] = new Set();
+    return sessionHistory[k] || null;
+  }
+  function markSessionUsed(profile, L) {
+    if (!L || !L._usedKeys || typeof L._usedKeys !== 'object') return;
+    Object.keys(L._usedKeys).forEach(bucket => {
+      const list = L._usedKeys[bucket];
+      if (!Array.isArray(list) || !list.length) return;
+      const set = sessBucketSet(profile, bucket, true);
+      list.forEach(key => set.add(key));
+    });
+  }
+
   /* ---------- процедурный генератор одного занятия (6 уровней «Умная лестница») ---------- */
   function generateLesson(sid, skillVal, seed, opts) {
     const rng = mulberry32(seed);
@@ -551,12 +598,58 @@
     const li = lvl - 1; // 0..5
     const tier = tierOf(sk);
     const age = AGE_ORDER[tier];
-    const base = { _diff: +sk.toFixed(2), _skill: +sk.toFixed(2), _tier: tier, _level: lvl, _levelLabel: 'Уровень ' + lvl, _tierLabel: 'Уровень ' + lvl, _seed: seed, _generated: true, age };
+    const usedKeys = {};
+    const base = { _diff: +sk.toFixed(2), _skill: +sk.toFixed(2), _tier: tier, _level: lvl, _levelLabel: 'Уровень ' + lvl, _tierLabel: 'Уровень ' + lvl, _seed: seed, _generated: true, _usedKeys: usedKeys, age };
     const preferredType = opts && opts.type;
     const stepIdx = (opts && Number.isInteger(opts.stepIdx)) ? opts.stepIdx : null;
+    const profile = opts && opts.profile;
 
     const pick = arr => arr[rInt(rng, arr.length)];
     const chooseType = list => (preferredType && list.includes(preferredType)) ? preferredType : pick(list);
+
+    function pickFresh(items, count, bucket, keyFn, fallbackItems) {
+      const trailUsedMap = opts && opts.used;
+      let trailSet = null;
+      if (trailUsedMap) {
+        if (!trailUsedMap[bucket]) trailUsedMap[bucket] = new Set();
+        trailSet = trailUsedMap[bucket];
+      }
+      const sessSet = (!opts || !opts.ignoreSession) ? sessBucketSet(profile, bucket, false) : null;
+      const chosen = [];
+      const chosenKeys = new Set();
+
+      const addFrom = (pool, skipTrail, skipSess) => {
+        if (chosen.length >= count || !pool || !pool.length) return;
+        const shuf = seededShuffle(pool, rng);
+        for (let i = 0; i < shuf.length && chosen.length < count; i++) {
+          const item = shuf[i];
+          const k = keyFn(item);
+          if (chosenKeys.has(k)) continue;
+          if (skipTrail && trailSet && trailSet.has(k)) continue;
+          if (skipSess && sessSet && sessSet.has(k)) continue;
+          chosen.push(item);
+          chosenKeys.add(k);
+        }
+      };
+
+      // 1. Fresh in BOTH trail and current session (primary pool)
+      addFrom(items, true, true);
+      // 2. Fresh in BOTH trail and session (fallback pool, e.g. adjacent difficulty band)
+      addFrom(fallbackItems, true, true);
+      // 3. Fresh in trail (recycle session-used items before repeating in the same trail)
+      addFrom(items, true, false);
+      addFrom(fallbackItems, true, false);
+      // 4. Last resort (if bank is smaller than trail demand)
+      addFrom(items, false, false);
+      addFrom(fallbackItems, false, false);
+
+      if (!usedKeys[bucket]) usedKeys[bucket] = [];
+      chosenKeys.forEach(k => {
+        usedKeys[bucket].push(k);
+        if (trailSet) trailSet.add(k);
+      });
+      return chosen;
+    }
 
     const FINISH_DRAW_BANK = [
       { id: 'sun', short: 'Солнышко' },
@@ -572,7 +665,7 @@
     if (sid === 'motor') {
       const mType = preferredType ? preferredType : pick(['trace', 'trace', 'finishdraw']);
       if (mType === 'finishdraw') {
-        const scenes = seededShuffle(FINISH_DRAW_BANK, rng).slice(0, 2);
+        const scenes = pickFresh(FINISH_DRAW_BANK, 2, 'motor_fd', x => x.id);
         return Object.assign(base, {
           t: 'Дорисуй картинку',
           s: `${scenes.map(x => x.short).join(' и ')} · Творчество`,
@@ -583,15 +676,16 @@
       }
       const bankIdx = li < 2 ? 0 : li < 4 ? 1 : 2;
       const bank = TRACE_BANK[bankIdx];
+      const fallbackBank = bankIdx === 2 ? TRACE_BANK[1] : bankIdx === 1 ? TRACE_BANK[2] : TRACE_BANK[1];
       const count = [2, 2, 3, 3, 4, 4][li];
-      const paths = seededShuffle(bank, rng).slice(0, count);
+      const paths = pickFresh(bank, count, 'motor_trace', x => x.n, fallbackBank);
       const titlesByBand = [
-        ['Прямые дорожки', 'Весёлые волны', 'Первые кружочки', 'Тропинка малыша'],
-        ['Тропинка ловкости', 'Фигуры и углы', 'Речка и облачко', 'Заборчик'],
-        ['Секретный узор', 'Уроки каллиграфии', 'Спираль и восьмёрка', 'Звезда и молния']
+        ['Прямые дорожки', 'Весёлые волны', 'Первые кружочки', 'Тропинка малыша', 'Дорожки для зайки', 'Мостик и радуга'],
+        ['Тропинка ловкости', 'Фигуры и углы', 'Речка и облачко', 'Заборчик и лесенка', 'Корона и кораблик', 'Пишем по контуру'],
+        ['Секретный узор', 'Уроки каллиграфии', 'Спираль и восьмёрка', 'Звезда и молния', 'Хитрые петельки', 'Мастер дорожек']
       ];
       const tPool = titlesByBand[bankIdx];
-      const title = stepIdx != null ? tPool[stepIdx % tPool.length] : pick(tPool);
+      const title = pickFresh(tPool, 1, 'motor_title', x => x)[0] || tPool[0];
       return Object.assign(base, {
         t: title,
         s: `${count} ${ruPlural(count, 'дорожка', 'дорожки', 'дорожек')} · Ур. ${lvl}`,
@@ -613,7 +707,7 @@
       ];
       const type = chooseType(nPools[li]);
       if (type === 'memory') {
-        const set = pick(MEM_SETS);
+        const set = pickFresh(MEM_SETS, 1, 'neuro_mem', s => s.join(''))[0] || MEM_SETS[0];
         const pairs = [2, 3, 4, 4, 5, 6][li];
         return Object.assign(base, {
           t: 'Найди пару', s: `Память · ${pairs} ${ruPlural(pairs, 'пара', 'пары', 'пар')}`, type: 'memory',
@@ -629,7 +723,7 @@
         });
       }
       if (type === 'whack') {
-        const ws = pick(WHACK_SETS);
+        const ws = pickFresh(WHACK_SETS, 1, 'neuro_whack', x => x.label)[0] || WHACK_SETS[0];
         const goal = [5, 6, 8, 10, 12, 14][li];
         const speed = [2050, 1800, 1550, 1350, 1180, 1020][li];
         return Object.assign(base, {
@@ -678,7 +772,7 @@
       if (type === 'lookalike') {
         const count = [4, 4, 5, 5, 6, 6][li];
         const badCnt = li >= 4 ? 3 : 2;
-        const items = seededShuffle(READ_LOOKALIKE, rng).slice(0, count).map(it => ({
+        const items = pickFresh(READ_LOOKALIKE, count, 'read_look', it => it.word).map(it => ({
           word: it.word, pic: it.pic, bad: seededShuffle(it.bad, rng).slice(0, badCnt)
         }));
         return Object.assign(base, {
@@ -689,8 +783,8 @@
       if (type === 'truefalse') {
         const count = [4, 4, 4, 4, 5, 6][li];
         const half = Math.floor(count / 2);
-        const trues = seededShuffle(READ_TRUEFALSE.filter(x => x.isTrue), rng).slice(0, half);
-        const falses = seededShuffle(READ_TRUEFALSE.filter(x => !x.isTrue), rng).slice(0, count - half);
+        const trues = pickFresh(READ_TRUEFALSE.filter(x => x.isTrue), half, 'read_tf', x => x.text);
+        const falses = pickFresh(READ_TRUEFALSE.filter(x => !x.isTrue), count - half, 'read_tf', x => x.text);
         const items = seededShuffle([...trues, ...falses], rng);
         return Object.assign(base, {
           t: 'Правда или небылица?', s: `${count} фраз · читай сам`, type: 'truefalse', items,
@@ -700,7 +794,7 @@
       if (type === 'fillphrase') {
         const count = [4, 4, 4, 4, 5, 5][li];
         const badCnt = li >= 4 ? 3 : 2;
-        const items = seededShuffle(READ_FILLPHRASE, rng).slice(0, count).map(it => ({
+        const items = pickFresh(READ_FILLPHRASE, count, 'read_fill', it => it.before + it.ans).map(it => ({
           before: it.before, ans: it.ans, after: it.after, pic: it.pic,
           bad: seededShuffle(it.bad, rng).slice(0, badCnt)
         }));
@@ -730,8 +824,9 @@
       if (type === 'fusion') {
         const fBand = li <= 1 ? 0 : li <= 3 ? 1 : 2;
         const src = READ_FUSION[fBand] || READ_FUSION[1];
+        const fb = fBand === 2 ? READ_FUSION[1] : READ_FUSION[Math.min(2, fBand + 1)];
         const count = [4, 4, 5, 5, 6, 6][li];
-        const pairs = seededShuffle(src, rng).slice(0, count);
+        const pairs = pickFresh(src, count, 'read_fusion', pr => pr[0] + pr[1], fb);
         return Object.assign(base, {
           t: 'Поезд слияния', s: `${count} ${ruPlural(count, 'слог', 'слога', 'слогов')} · соедини буквы`, type: 'fusion',
           pairs,
@@ -741,7 +836,8 @@
       if (type === 'missing') {
         const isSpell = li >= 4;
         const count = isSpell ? 4 : (li <= 2 ? 4 : 5);
-        const items = seededShuffle(isSpell ? READ_MISSING_SPELL : READ_MISSING_GAP, rng).slice(0, count);
+        const src = isSpell ? READ_MISSING_SPELL : READ_MISSING_GAP;
+        const items = pickFresh(src, count, isSpell ? 'read_miss_s' : 'read_miss_g', it => it.word);
         return Object.assign(base, {
           t: isSpell ? 'Слово по буквам' : 'Пропавшая буква',
           s: isSpell ? `${count} слова из букв` : `${count} слов · вставь букву`,
@@ -752,7 +848,7 @@
       if (type === 'clapsyll') {
         const count = [4, 4, 5, 5, 6, 6][li];
         const pool = li <= 1 ? READ_CLAP.filter(x => x.syls.length <= 2) : READ_CLAP;
-        const items = seededShuffle(pool, rng).slice(0, count);
+        const items = pickFresh(pool, count, 'read_clap', it => it.word);
         return Object.assign(base, {
           t: 'Хлопни слоги', s: `${count} слов · посчитай слоги`, type: 'clapsyll',
           items,
@@ -760,7 +856,8 @@
         });
       }
       if (type === 'syll') {
-        const grp = li <= 1 ? pick(READ_SYLLS.slice(0, 3)) : pick(READ_SYLLS);
+        const allowedS = li <= 1 ? READ_SYLLS.slice(0, 3) : READ_SYLLS;
+        const grp = pickFresh(allowedS, 1, 'read_syll', g => g.intro.join(','))[0] || allowedS[0];
         return Object.assign(base, {
           t: 'Читаем слоги', s: grp.intro.slice(0, 3).join(', '), type: 'syll',
           intro: grp.intro, pool: grp.pool,
@@ -772,7 +869,7 @@
         const isHard = li >= 4;
         const wordCnt = [3, 4, 4, 4, 5, 5][li];
         const decoyCnt = isHard ? 6 : 4;
-        const src = seededShuffle(isHard ? READ_BUILD_3 : READ_BUILD_2, rng).slice(0, wordCnt);
+        const src = pickFresh(isHard ? READ_BUILD_3 : READ_BUILD_2, wordCnt, 'read_build', w => w.slice(0, -1).join(''), isHard ? READ_BUILD_2 : READ_BUILD_3);
         return Object.assign(base, {
           t: isHard ? 'Длинные слова' : 'Собери слово',
           s: `${src.length} ${ruPlural(src.length, 'слово', 'слова', 'слов')} из слогов`, type: 'build',
@@ -783,7 +880,7 @@
       if (type === 'wordpic') {
         const isPhrase = li >= 4;
         const itemCnt = [4, 4, 5, 5, 6, 6][li];
-        const items = seededShuffle(isPhrase ? READ_WORDPIC_2 : READ_WORDPIC_1, rng).slice(0, itemCnt);
+        const items = pickFresh(isPhrase ? READ_WORDPIC_2 : READ_WORDPIC_1, itemCnt, 'read_wp', it => it[0], isPhrase ? READ_WORDPIC_1 : READ_WORDPIC_2);
         return Object.assign(base, {
           t: isPhrase ? 'Читаем фразы' : 'Слово и картинка',
           s: isPhrase ? `${itemCnt} предложений` : `${itemCnt} слов`,
@@ -794,7 +891,7 @@
       const firstCnt = [4, 4, 5, 5, 6, 6][li];
       const extraLetters = ['А', 'Б', 'В', 'Г', 'Д', 'К', 'Л', 'М', 'Н', 'О', 'П', 'Р', 'С', 'Т', 'У', 'Ш'];
       const sortedFirst = seededShuffle(READ_FIRST, rng).sort((a, b) => letterPriority(a[2]) - letterPriority(b[2]));
-      const items = sortedFirst.slice(0, firstCnt).map(([w, pic, l, bad]) => {
+      const items = pickFresh(sortedFirst, firstCnt, 'read_first', it => it[0]).map(([w, pic, l, bad]) => {
         if (li < 4) return [w, pic, l, bad.slice()];
         const avail = extraLetters.filter(ch => ch !== l && !bad.includes(ch));
         const extra = avail.length ? pick(avail) : 'Я';
@@ -819,7 +916,7 @@
       if (type === 'jigsaw') {
         const dims = [[2, 2, .45], [2, 2, .36], [2, 3, .26], [2, 3, .18], [3, 3, .14], [3, 4, .09]][li];
         const pieces = dims[0] * dims[1];
-        const sc = pick(JIG_SCENES);
+        const sc = pickFresh(JIG_SCENES, 1, 'puzz_jig', x => x.sky + ':' + x.chars.map(c => c[0]).join(','))[0] || JIG_SCENES[0];
         return Object.assign(base, {
           t: 'Собери пазл', s: `${pieces} ${ruPlural(pieces, 'кусочек', 'кусочка', 'кусочков')}`, type: 'jigsaw',
           r: dims[0], c: dims[1], ghost: dims[2], sc,
@@ -829,7 +926,8 @@
       if (type === 'pattern') {
         const pCnt = [4, 4, 5, 5, 6, 6][li];
         const src = li >= 4 ? PATTERNS_HARD : li <= 1 ? PATTERNS_SIMPLE : [...PATTERNS_SIMPLE, ...PATTERNS_HARD];
-        const tasks = seededShuffle(src, rng).slice(0, pCnt);
+        const fb = li >= 4 ? PATTERNS_SIMPLE : PATTERNS_HARD;
+        const tasks = pickFresh(src, pCnt, 'puzz_pat', t => t[0], fb);
         return Object.assign(base, {
           t: li >= 4 ? 'Хитрые узоры' : 'Продолжи узор',
           s: `${tasks.length} ${ruPlural(tasks.length, 'загадка', 'загадки', 'загадок')}`, type: 'pattern', tasks,
@@ -839,7 +937,7 @@
       if (type === 'shadow') {
         const sCnt = [4, 4, 5, 5, 6, 6][li];
         const decoyCnt = li <= 1 ? 2 : 3;
-        const chosen = seededShuffle(SHADOW_POOL, rng).slice(0, sCnt);
+        const chosen = pickFresh(SHADOW_POOL, sCnt, 'puzz_sh', a => a);
         const tasks = chosen.map(a => [a, seededShuffle(SHADOW_POOL.filter(x => x !== a), rng).slice(0, decoyCnt)]);
         return Object.assign(base, {
           t: 'Чья тень?', s: li <= 1 ? 'Узнай по силуэту' : `${sCnt} силуэтов · ${decoyCnt + 1} варианта`, type: 'shadow', tasks,
@@ -848,7 +946,7 @@
       }
       if (type === 'odd') {
         const oCnt = [4, 4, 5, 5, 6, 6][li];
-        const tasks = seededShuffle(ODD_BANK, rng).slice(0, oCnt);
+        const tasks = pickFresh(ODD_BANK, oCnt, 'puzz_odd', t => t[1]);
         return Object.assign(base, {
           t: 'Что лишнее?', s: `${oCnt} ${ruPlural(oCnt, 'загадка', 'загадки', 'загадок')}`, type: 'odd', tasks,
           hint: 'Три картинки дружат между собой, а одна лишняя!'
@@ -1102,12 +1200,19 @@
     }
 
     const out = [];
+    const trailUsed = {};
     let prevType = null;
     for (let i = 0; i < count; i++) {
       const done = gp[sid + i] > 0;
       if (done && savedSteps[i]) {
         const snap = savedSteps[i];
-        const L = generateLesson(sid, snap.skill, snap.seed, { type: snap.type, stepIdx: i, profile });
+        const L = generateLesson(sid, snap.skill, snap.seed, { type: snap.type, stepIdx: i, profile, ignoreSession: true });
+        if (L._usedKeys) {
+          Object.keys(L._usedKeys).forEach(bk => {
+            if (!trailUsed[bk]) trailUsed[bk] = new Set();
+            L._usedKeys[bk].forEach(k => trailUsed[bk].add(k));
+          });
+        }
         L._idx = i;
         prevType = L.type;
         out.push(L);
@@ -1125,7 +1230,7 @@
         chosenType = cand[rInt(rng, cand.length)];
       }
       const lessonSeed = baseSeed + (i + 1) * 7919 + Math.round(targetDiff * 10) * 31;
-      const L = generateLesson(sid, targetDiff, lessonSeed, { type: chosenType, stepIdx: i, profile });
+      const L = generateLesson(sid, targetDiff, lessonSeed, { type: chosenType, stepIdx: i, profile, used: trailUsed });
       L._idx = i;
       prevType = L.type;
       out.push(L);
@@ -1157,6 +1262,7 @@
     estimateAge,
     adaptLesson,
     generateLesson,
-    generateTrail
+    generateTrail,
+    markSessionUsed
   };
 })(window);
